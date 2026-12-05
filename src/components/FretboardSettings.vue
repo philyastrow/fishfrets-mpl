@@ -173,6 +173,15 @@ div.FretboardSettings
 				@click.native="$store.commit('fretboard/tunerActive', !tunerActive)"
 				)
 
+			//- Listen mode (Phil, 2026-12-05): an empty board that lights every
+			//- fret sounding the pitch heard from the mic or an audio file.
+			VToggleButton(
+				text="👂 Listen (Ctrl-L)"
+				icon="music"
+				:is-active="listenActive"
+				@click.native="toggleListen"
+				)
+
 			//- Jam mode in the menu too (Phil + Bradley, 2026-11-19), not only
 			//- the secret Ctrl-J; under Tuner (Phil, 2026-11-21).
 			VToggleButton(
@@ -452,6 +461,7 @@ export default {
 			'isFlippedHor',
 			'isFlippedVert',
 			'tunerActive',
+			'listenActive',
 			'jamModeActive',
 			'songModeActive',
 			// 'roygbivActive',
@@ -496,6 +506,11 @@ export default {
 
 
 	methods: {
+		/** Listen shares the mic with the tuner, so opening it closes the tuner. */
+		toggleListen() {
+			if (!this.listenActive) this.$store.commit('fretboard/tunerActive', false);
+			this.$store.commit('fretboard/listenActive', !this.listenActive);
+		},
 
 		// Bug 20260923-3 (Phil: "I accidentally put 2 capos on the 4th fret
 		// here and thought it was being buggy when it wouldn't show open

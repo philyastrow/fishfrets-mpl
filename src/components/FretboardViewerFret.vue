@@ -54,7 +54,7 @@ div.FretboardViewerFret
 				isActive, isHighlighted, isShowingNoteInfos,
 				isOpenString, isCapoString, isNutString, isShortStringNut,
 				isFretboardVertical, isFretboardFlippedHor, isFretboardFlippedVert,
-				useNoteImage, isOvalHidden, isHiddenByHand,
+				useNoteImage, isOvalHidden, isHiddenByHand, isListenLit,
 				//- isRoygbivLit,
 				//- isRoygbivChromatic
 			}`
@@ -97,7 +97,7 @@ div.FretboardViewerFret
 
 			img.note-img(src="note.webp", v-if="useNoteImage")
 			span.in_fret_note(v-else)
-				p.hand-drawn(v-html="infosHtml")
+				p.hand-drawn(v-html="isListenLit ? listenHtml : infosHtml")
 
 			//- Mute X overlay (bug 20260923-2 follow-up, Phil: "move the X
 			//- higher on the stack, above the note name") -- a dedicated
@@ -128,6 +128,9 @@ import { effectiveCapo }                        from '@/modules/fretboard'
 import { intervalsForSequence }                from '@/modules/intervals'
 import { noteMidi, playTone, playChord }       from '@/modules/audioPreview'
 import { fishForFret, rotationForFret }         from '@/modules/fishInlays'
+
+/** Listen mode's lit-note color. */
+const LISTEN_COLOR = '#22b573';
 // import { CHROMATIC_COLOR }                     from '@/modules/roygbiv'
 
 
@@ -243,6 +246,7 @@ export default {
 		
 
 		noteBg() {
+			if (this.isListenLit) return { 'background-color': LISTEN_COLOR };
 			if (this.useNoteImage) return {};
 
 			// A Jam chart's root (modules/jam.js ROOT_COLOR): one chord in one
@@ -451,6 +455,26 @@ export default {
 			if (this.instrument === 'banjo-5' && this.string === this.enabledStrings.length - 1 && this.number < 5) return false;
 			return true;
 		},
+		/** Listen mode (Phil, 2026-12-05): this fret sounds the exact pitch,
+		 *  octave included, that the mic or audio file is playing now. */
+		isListenLit() {
+			if (!this.listenActive || this.listenMidi == null || this.fishStack) return false;
+			if (!this.isPlayableFret) return false;
+			return noteMidi({
+				instrument:     this.instrument,
+				physicalString: this.physicalString,
+				note:           this.note,
+				fretNumber:     this.number,
+			}) === this.listenMidi;
+		},
+		listenHtml() {
+			// No key in Listen mode, so one fixed spelling per note (the same
+			// names the Listen panel shows).
+			const name = { Db: 'C♯', Gb: 'F♯', Eb: 'E♭', Ab: 'A♭', Bb: 'B♭' }[this.note] ?? this.note ?? '';
+			return name
+				.replace('♭', '<span class="note-flat">♭</span>')
+				.replace('♯', '<span class="note-sharp">♯</span>');
+		},
 		/** Every sequence's note here was hidden by hand (bug 20261012-2). */
 		isHiddenByHand() {
 			return !this.isActive && this.hiddenSequences.length > 0;
@@ -544,6 +568,8 @@ export default {
 			'fretboard/isFlippedVert',
 			'fretboard/capos',
 			'fretboard/audioPreviewActive',
+			'fretboard/listenActive',
+			'fretboard/listenMidi',
 			'fretboard/instrumentVoices',
 			'fretboard/midiAttack',
 			'fretboard/midiDecay',
@@ -787,6 +813,16 @@ function modeForSequence(sequence) {
 			color: var(--color--text);
 			opacity: 1;
 		}
+	}
+
+	// Listen mode: a heard pitch lights every fret that sounds it.
+	&.is-listen-lit {
+		opacity: 1;
+		z-index: 12;
+		color: white;
+		border: none;
+		box-shadow: 0 0 0 2px white, 0 0 14px 4px rgba(34, 181, 115, 0.8);
+		animation: listen-pop 250ms ease-out;
 	}
 
 	// ROYGBIV lit — always visible, entire bubble flooded with color
@@ -1093,5 +1129,10 @@ function modeForSequence(sequence) {
 	line-height: 1;
 }
 
+
+@keyframes listen-pop {
+	from { filter: brightness(1.9); }
+	to   { filter: brightness(1); }
+}
 </style>
 <!--}}}-->

@@ -144,6 +144,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		//- Tuner Panel
 		TunerPanel(v-if="tunerActive")
 
+		//- Listen mode (Ctrl-L)
+		ListenPanel(v-if="listenActive")
+
 		//- Bug Tracker
 		BugTracker(v-if="bugTrackerActive" :initialTab="bugTrackerTab" :initialBugId="bugTrackerFocusId" @close="bugTrackerActive = false")
 
@@ -213,6 +216,7 @@ import FretboardOvals        from '@/components/FretboardOvals'
 import CoordHelper           from '@/components/CoordHelper'
 // import RoygbivPanel          from '@/components/RoygbivPanel'
 import TunerPanel            from '@/components/TunerPanel'
+import ListenPanel           from '@/components/ListenPanel'
 import SongPanel             from '@/components/SongPanel'
 import JamPanel              from '@/components/JamPanel'
 import StackedNeck           from '@/components/StackedNeck'
@@ -250,6 +254,7 @@ export default {
 		CoordHelper,
 		// RoygbivPanel,
 		TunerPanel,
+		ListenPanel,
 		SongPanel,
 		JamPanel,
 		StackedNeck,
@@ -278,6 +283,7 @@ export default {
 		},
 		
 		scaleTexts(){
+			if (this.listenActive) return [{ text: 'Listening' }];
 			if (this.displayedSequences.length > 2) return [];
 
 			let texts = this.displayedSequences.map(
@@ -396,6 +402,8 @@ export default {
 			'isFlippedVert',
 			'noteSize',
 			'tunerActive',
+			'listenActive',
+			'listenMidi',
 			'songModeActive',
 			'jamModeActive',
 			'audioPreviewActive',
@@ -533,6 +541,15 @@ export default {
 			if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 't') {
 				e.preventDefault();
 				this.$store.commit('fretboard/tunerActive', !this.tunerActive);
+				return;
+			}
+			// Ctrl-L: Listen mode (Phil, 2026-12-05) -- an empty board that
+			// lights every fret sounding the pitch it hears. It shares the
+			// mic with the tuner, so the tuner closes.
+			if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'l') {
+				e.preventDefault();
+				if (!this.listenActive) this.$store.commit('fretboard/tunerActive', false);
+				this.$store.commit('fretboard/listenActive', !this.listenActive);
 				return;
 			}
 			if (e.ctrlKey && e.key === 'o') {

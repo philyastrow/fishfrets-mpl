@@ -121,6 +121,21 @@ const model = {
 		saved: false,
 	},
 
+	// ── Listen mode ──────────────────────────────────────────────────────────
+	/** Listen mode (Ctrl-L, Phil 2026-12-05): an empty board that lights every
+	 *  fret sounding the pitch heard from the mic or an audio file. */
+	listenActive: {
+		default: false,
+		validator: v => typeof v == 'boolean',
+		saved: false,
+	},
+	/** MIDI number of the pitch Listen mode hears now (null when silent). */
+	listenMidi: {
+		default: null,
+		validator: v => v === null || typeof v == 'number',
+		saved: false,
+	},
+
 	// ── Song mode ────────────────────────────────────────────────────────────
 	/** Is Jam mode's chord box open (Ctrl-J)? */
 	jamModeActive: {
