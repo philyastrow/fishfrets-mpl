@@ -129,6 +129,12 @@ const model = {
 		validator: v => typeof v == 'boolean',
 		saved: false,
 	},
+	/** Listen mode's Custom Fret Range [from, to]: only frets in it light up. */
+	listenFretRange: {
+		default: () => [0, 24],
+		validator: v => Array.isArray(v) && v.length == 2,
+		saved: false,
+	},
 	/** MIDI number of the pitch Listen mode hears now (null when silent). */
 	listenMidi: {
 		default: null,

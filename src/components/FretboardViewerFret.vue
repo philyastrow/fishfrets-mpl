@@ -460,6 +460,8 @@ export default {
 		isListenLit() {
 			if (!this.listenActive || this.listenMidi == null || this.fishStack) return false;
 			if (!this.isPlayableFret) return false;
+			const [from, to] = this.listenFretRange;
+			if (this.number < from || this.number > to) return false;
 			return noteMidi({
 				instrument:     this.instrument,
 				physicalString: this.physicalString,
@@ -570,6 +572,7 @@ export default {
 			'fretboard/audioPreviewActive',
 			'fretboard/listenActive',
 			'fretboard/listenMidi',
+			'fretboard/listenFretRange',
 			'fretboard/instrumentVoices',
 			'fretboard/midiAttack',
 			'fretboard/midiDecay',
