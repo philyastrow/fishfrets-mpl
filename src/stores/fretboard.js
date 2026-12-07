@@ -135,6 +135,13 @@ const model = {
 		validator: v => Array.isArray(v) && v.length == 2,
 		saved: false,
 	},
+	/** Roman Numerals mode (Phil, 2026-12-07): the seven chords of the
+	 *  entry's key, one button each. */
+	romanActive: {
+		default: false,
+		validator: v => typeof v == 'boolean',
+		saved: false,
+	},
 	/** MIDI number of the pitch Listen mode hears now (null when silent). */
 	listenMidi: {
 		default: null,

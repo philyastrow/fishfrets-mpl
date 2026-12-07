@@ -147,6 +147,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		//- Listen mode (Ctrl-L)
 		ListenPanel(v-if="listenActive")
 
+		//- Roman Numerals mode (Display menu)
+		RomanPanel(v-if="romanActive")
+
 		//- Bug Tracker
 		BugTracker(v-if="bugTrackerActive" :initialTab="bugTrackerTab" :initialBugId="bugTrackerFocusId" @close="bugTrackerActive = false")
 
@@ -217,6 +220,7 @@ import CoordHelper           from '@/components/CoordHelper'
 // import RoygbivPanel          from '@/components/RoygbivPanel'
 import TunerPanel            from '@/components/TunerPanel'
 import ListenPanel           from '@/components/ListenPanel'
+import RomanPanel            from '@/components/RomanPanel'
 import SongPanel             from '@/components/SongPanel'
 import JamPanel              from '@/components/JamPanel'
 import StackedNeck           from '@/components/StackedNeck'
@@ -255,6 +259,7 @@ export default {
 		// RoygbivPanel,
 		TunerPanel,
 		ListenPanel,
+		RomanPanel,
 		SongPanel,
 		JamPanel,
 		StackedNeck,
@@ -404,6 +409,7 @@ export default {
 			'tunerActive',
 			'listenActive',
 			'listenMidi',
+			'romanActive',
 			'songModeActive',
 			'jamModeActive',
 			'audioPreviewActive',

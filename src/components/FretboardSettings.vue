@@ -182,6 +182,15 @@ div.FretboardSettings
 				@click.native="toggleListen"
 				)
 
+			//- Roman Numerals mode (Phil, 2026-12-07): the seven chords of
+			//- the entry's key.
+			VToggleButton(
+				text="Ⅳ Roman Numerals"
+				icon="music"
+				:is-active="romanActive"
+				@click.native="$store.commit('fretboard/romanActive', !romanActive)"
+				)
+
 			//- Jam mode in the menu too (Phil + Bradley, 2026-11-19), not only
 			//- the secret Ctrl-J; under Tuner (Phil, 2026-11-21).
 			VToggleButton(
@@ -361,6 +370,13 @@ div.FretboardSettings
 					text="Jam Mode Cheat Sheet"
 					@click="openHelpPage('jam-mode.html')"
 					)
+				//- Chords in Every Key (Phil + Bradley, 2026-12-07): the chart
+				//- behind Roman Numerals mode, a public Claude page.
+				VButton(
+					icon="book"
+					text="Chords in Every Key"
+					@click="openVideo('https://claude.ai/artifact/KxfAtwDGYf7SAjKXXd2jyE')"
+					)
 			div.export-menu__separator
 			div.export-menu__text
 				p: strong Training videos
@@ -462,6 +478,7 @@ export default {
 			'isFlippedVert',
 			'tunerActive',
 			'listenActive',
+			'romanActive',
 			'jamModeActive',
 			'songModeActive',
 			// 'roygbivActive',
