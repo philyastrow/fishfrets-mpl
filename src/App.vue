@@ -104,9 +104,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 				PositionNudgers
 				//- Bug button (Phil + Bradley, 2026-11-18): one tap opens Report
 				//- Bug, for mid-lesson bugs on a tablet with no Ctrl-B. Sits below
-				//- the lower-left tuning peg. Always on at localhost; elsewhere off
-				//- unless this device was given ?bugbutton=on (remembered;
-				//- ?bugbutton=off hides it).
+				//- the lower-left tuning peg. On everywhere by default (2026-12-10);
+				//- ?bugbutton=off hides it on this device (remembered; =on brings
+				//- it back).
 				button.bug-fab(
 					v-if="bugButtonOn && !bugTrackerActive"
 					type="button"
@@ -242,7 +242,7 @@ function readBugButtonSetting() {
 	let saved = null;
 	try { saved = localStorage.getItem(BUG_BUTTON_KEY); } catch (e) { /* private mode */ }
 	if (saved) return saved === 'on';
-	return window.location.hostname === 'localhost';   // always on for Phil's dev server
+	return true;   // on everywhere by default (Phil + Bradley, 2026-12-10: bugs come up mid-lesson)
 }
 
 export default {
