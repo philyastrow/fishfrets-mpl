@@ -377,18 +377,13 @@ div.FretboardSettings
 					text="Chords in Every Key"
 					@click="openVideo('https://claude.ai/artifact/KxfAtwDGYf7SAjKXXd2jyE')"
 					)
-			div.export-menu__separator
-			div.export-menu__text
-				p: strong Training videos
-			div.help-menu__videos
+				//- Training Videos (Phil + Bradley, 2026-12-12): one page with
+				//- Bradley's AI disclaimer on top and the videos under it,
+				//- instead of a button per video.
 				VButton(
-					v-for="video in trainingVideos"
-					:key="video.beat"
 					icon="circle-play"
-					:text="`${video.beat}. ${video.title}`"
-					:is-disabled="!video.url"
-					:title="video.url ? '' : 'Coming soon'"
-					@click="openVideo(video.url)"
+					text="Training Videos"
+					@click="openHelpPage('training-videos.html')"
 					)
 
 	//- About menu
@@ -424,7 +419,6 @@ import { buildShareUrl } from '@/modules/shareUrl'
 import { mapObjectToObject }                  from '@/modules/object'
 import { instruments, tunings, tuningsNames } from '@/modules/music'
 import { formatOrdinalSuffix, formatFretNb }  from '@/modules/text'
-import { TRAINING_VIDEOS }                    from '@/modules/trainingVideos'
 import { resetAllSettings }                   from '@/modules/reset'
 import { brand }                              from '@/brands'
 
@@ -448,9 +442,6 @@ export default {
 
 	computed: {
 		brand: () => brand,
-		trainingVideos() {
-			return TRAINING_VIDEOS.filter(video => !video.secret);
-		},
 		version() {
 			return `v${packageJson.version}`;
 		},
@@ -870,13 +861,6 @@ export default {
 	@include space-children-v(20px);
 
 	padding: 10px;
-}
-
-.help-menu__videos {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 6px;
 }
 
 .export-menu__text {
