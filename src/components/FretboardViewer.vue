@@ -108,6 +108,7 @@ import { stackAware }           from '@/modules/stackContext'
 import { noteMidi }             from '@/modules/audioPreview'
 import { tuningNotes }          from '@/modules/tuning'
 import { findBackground, positionForFretNumber, styleForCapo }       from '@/modules/background'
+import { brand }                from '@/brands'
 
 
 import FretboardViewerFret      from '@/components/FretboardViewerFret'
@@ -210,6 +211,10 @@ export default {
 			}));
 		},
 		inlays() {
+			// Brands with plain dots have them drawn into the fretboard art
+			// itself (fretboardArt.js), so no runtime fish (Phil, 2026-12-12).
+			if (brand.fretMarkers !== 'fish') return [];
+
 			// The guitar's master photo now has fish fret markers baked in
 			// directly (Phil painted them into master_guitar.png) -- the
 			// runtime-rendered fish would just double up on top of those.

@@ -9,7 +9,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
-process.env.VUE_APP_TITLE       = 'Fish Frets';
+// Brand (Phil, 2026-12-12): BRAND=vanilla|fishfrets|smilinfrets, default fishfrets.
+const { BRAND_IDS, DEFAULT_BRAND, mergeBrand } = require('./src/brands/merge');
+const brandId = BRAND_IDS.includes(process.env.BRAND) ? process.env.BRAND : DEFAULT_BRAND;
+const vanillaBrand = require('./src/brands/vanilla.json');
+const brand = brandId === 'vanilla' ? vanillaBrand : mergeBrand(vanillaBrand, require(`./src/brands/${brandId}.json`));
+process.env.VUE_APP_BRAND       = brandId;
+process.env.VUE_APP_TITLE       = brand.name;
+process.env.VUE_APP_AUTHOR      = brand.author;
+process.env.VUE_APP_FAVICON     = brand.favicon;
 process.env.VUE_APP_BASE_URL    = '/';
 process.env.VUE_APP_VERSION     = require('./package.json').version;
 process.env.VUE_APP_DESCRIPTION = require('./package.json').description;

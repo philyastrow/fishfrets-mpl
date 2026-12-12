@@ -275,9 +275,9 @@ div.FretboardSettings
 			//- Bradley's way back to the original pre-Phil app, v3.2.4, hosted as
 			//- its own static Vercel project (~/Projects/fishfrets-classic). His Bluehost
 			//- copy had this as a link on the main page; Phil wanted it here.
-			div.reset-row
-				span.hand-drawn Fishfrets Classic
-				a.reset-button(href="https://fishfrets-classic.vercel.app/classic/" target="_blank" rel="noopener") Open
+			div.reset-row(v-if="brand.classicLink")
+				span.hand-drawn {{ brand.classicLink.label }}
+				a.reset-button(:href="brand.classicLink.url" target="_blank" rel="noopener") Open
 
 			div.settings-menu__separator
 
@@ -401,9 +401,9 @@ div.FretboardSettings
 		)
 		h2.mobile-section-title(v-if="isMobileDevice") About
 		div.about-menu
-			p.about-title 🎸 Fish Frets
-			p.about-subtitle A Smilin' Phil Smilin' Frets Production
-			p.about-copy © Bradley Fish & Phil Yastrow 2022–2026
+			p.about-title {{ brand.about.title }}
+			p.about-subtitle(v-if="brand.about.subtitle") {{ brand.about.subtitle }}
+			p.about-copy {{ brand.about.copy }}
 			p.about-version Version {{ version }}
 
 
@@ -426,6 +426,7 @@ import { instruments, tunings, tuningsNames } from '@/modules/music'
 import { formatOrdinalSuffix, formatFretNb }  from '@/modules/text'
 import { TRAINING_VIDEOS }                    from '@/modules/trainingVideos'
 import { resetAllSettings }                   from '@/modules/reset'
+import { brand }                              from '@/brands'
 
 export default {
 	name: 'FretboardSettings',
@@ -446,6 +447,7 @@ export default {
 	},
 
 	computed: {
+		brand: () => brand,
 		trainingVideos() {
 			return TRAINING_VIDEOS.filter(video => !video.secret);
 		},

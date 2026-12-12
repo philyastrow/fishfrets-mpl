@@ -35,7 +35,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 					:icon="['fas', instrumentIcon]"
 					v-mods="{ isUkulele: instrument == 'ukulele' }"
 					)
-				h1.logo__text Fish Frets
+				h1.logo__text {{ brand.name }}
 					span.logo__version  {{ version }}
 
 			//- Audio switch (mobile -- on desktop it sits under the Instrument
@@ -71,10 +71,16 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 				:style="bgAndFretsStyle"
 			)
 				img.background-background(
-					src="master_background.png"
+					v-if="brand.background.image"
+					:src="brand.background.image"
+				)
+				div.background-background(
+					v-else
+					:style="{ backgroundColor: brand.background.color }"
 				)
 				img.text-overlay(
-					src="master_fish_text.png"
+					v-if="brand.textOverlay"
+					:src="brand.textOverlay"
 				)
 				img.logo-overlay(
 					:src="logoImage"
@@ -99,9 +105,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 						:style="isMobileDevice ? { '--note-size-scale': mobileNoteSize } : {}"
 						)
 
-					div.version-stamp(v-if="!isMobileDevice") 🎸 Fish Frets {{ version }}
+					div.version-stamp(v-if="!isMobileDevice") {{ brand.versionStamp }} {{ version }}
 				FretboardOvals
-				PositionNudgers
+				PositionNudgers(:style="nudgerStyle")
 				//- Bug button (Phil + Bradley, 2026-11-18): one tap opens Report
 				//- Bug, for mid-lesson bugs on a tablet with no Ctrl-B. Sits below
 				//- the lower-left tuning peg. On everywhere by default (2026-12-10);
@@ -208,6 +214,7 @@ import { findBackground, findBackgroundImage, findBackgroundTransform } from '@/
 
 import { SEQ_COLOR_VALUES }  from '@/modules/constants'
 import { mediaQueries }      from '@/stores/main'
+import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -282,6 +289,7 @@ export default {
 	},
 
 	computed: {
+		brand: () => brand,
 		/** E: mode on a desktop: Jam box left, Entries right. */
 		isJamSide() {
 			return this.jamModeActive && this.jamEntriesMode && !this.isMobileDevice;
@@ -366,16 +374,25 @@ export default {
 			const nudge = nutOnRight ? (bg.textNudgeRight ?? 0) : 0;
 			return nudge ? { '--text-nudge': `${nudge}%` } : {};
 		},
+		/** Per-instrument height of the < > position buttons (% from the
+		 *  bottom of the image). The 10-string's image is taller than its
+		 *  board, so the default 10% put them on the low strings (Phil,
+		 *  2026-12-12). */
+		nudgerStyle() {
+			const bottom = findBackground(this.instrument).nudgerBottom;
+			return bottom === undefined ? {} : { bottom: `${bottom}% !important` };
+		},
 		logoImage() {
 			const background = findBackground(this.instrument);
-			return background.logoOverlay?.image ?? 'master_logo.png';
+			return brandLogo(background.logoOverlay?.image ?? 'master_logo.png');
 		},
 		logoOverlayStyle() {
 			const background = findBackground(this.instrument);
 			const logo = background.logoOverlay;
 
-			// Hide logo for instruments that haven't been configured yet.
-			if (!logo) return { display: 'none' };
+			// Hide logo for instruments that haven't been configured yet, and
+			// for brands with no logo.
+			if (!logo || !this.logoImage) return { display: 'none' };
 
 			// Convert pixel coords (in image space) to CSS percentages.
 			const imageHeight = background.size[1];
@@ -492,6 +509,10 @@ export default {
 		});
 		observer.observe(ref);
 
+		// After a Ctrl-V brand switch, say which brand this is now.
+		if (brandJustSwitched()) this.flashSound(brand.name);
+		document.title = brand.name;  // the build's title, unless Ctrl-V switched brands
+
 		// Keyboard arrow keys move the position bracket
 		this._onKeyDown = (e) => {
 			// Ctrl-R resets all settings, like Display > Reset (Phil,
@@ -556,6 +577,13 @@ export default {
 				e.preventDefault();
 				if (!this.listenActive) this.$store.commit('fretboard/tunerActive', false);
 				this.$store.commit('fretboard/listenActive', !this.listenActive);
+				return;
+			}
+			// Ctrl-V cycles the brand, localhost only (Phil, 2026-12-12).
+			// Cmd-V on a Mac still pastes.
+			if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'v' || e.key === 'V')) {
+				e.preventDefault();
+				cycleBrand();
 				return;
 			}
 			if (e.ctrlKey && e.key === 'o') {
