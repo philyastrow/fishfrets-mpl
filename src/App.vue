@@ -24,6 +24,29 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 	transition(name="oval-width-flash")
 		div.oval-width-flash(v-if="soundFlash !== null") {{ soundFlash }}
 
+	//- Split mode (Ctrl-S, Phil 2026-12-13): one neck per entry, stacked,
+	//- over everything else until Escape. Each neck is the main board drawn
+	//- again for just that entry (StackedNeck), so it looks the same.
+	div.split-necks(
+		v-if="splitMode"
+		role="dialog"
+		aria-label="Split view: one neck per entry"
+		@click.self="splitMode = false"
+		)
+		img.split-necks__water(src="master_background.png" alt="")
+		div.split-necks__stack(
+			ref="splitStack"
+			:style="{ width: `${backgroundSize.width}px`, transform: `translateX(-50%) scale(${splitFit.scale})`, top: `${splitFit.top}px` }"
+			)
+			StackedNeck(
+				v-for="seq in displayedSequences"
+				:key="`split-${seq.id}`"
+				:sequence="seq"
+				:title="scaleText(seq)"
+				:color="seq.color"
+				)
+		div.split-necks__hint Esc to go back
+
 	div(:style="colorscheme")
 		//----------------------------------------------------------------------	
 		//- Header
@@ -285,6 +308,8 @@ export default {
 			undoFlash:        null,
 			soundFlash:       null,
 			jamEntriesMode:   false,
+			splitMode:        false,
+			splitFit:         { scale: 1, top: 0 },
 		}
 	},
 
@@ -444,6 +469,7 @@ export default {
 		...get('sequences', ['displayedSequences']),
 
 		...get([
+			'backgroundSize',
 			'isDarkModeOn',
 			'isMobileDevice',
 			'isTallScreen',
@@ -459,6 +485,9 @@ export default {
 	// it. preloadInstrumentFor() is cheap to call repeatedly: it's a no-op
 	// once that instrument's samples are cached.
 	watch: {
+		splitMode(on) {
+			if (on) this.$nextTick(() => requestAnimationFrame(this.splitFitNow));
+		},
 		instrument()              { if (this.audioPreviewActive) preloadInstrumentFor(this.instrument, this.resolvedVoice); },
 		audioPreviewActive(v)     { if (v) preloadInstrumentFor(this.instrument, this.resolvedVoice); },
 		resolvedVoice(v) { if (this.audioPreviewActive) preloadInstrumentFor(this.instrument, v); },
@@ -525,6 +554,19 @@ export default {
 			}
 			const tag = e.target?.tagName;
 			if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+			// Ctrl-S: split mode, one neck per entry (Phil, 2026-12-13).
+			// Escape goes back. Cmd-S on a Mac still saves the page.
+			if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 's' || e.key === 'S')) {
+				e.preventDefault();
+				this.splitMode = !this.splitMode && this.displayedSequences.length > 0;
+				return;
+			}
+			if (this.splitMode && e.key === 'Escape') {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				this.splitMode = false;
+				return;
+			}
 			if (e.ctrlKey && e.key === 'b') {
 				e.preventDefault();
 				this.bugTrackerActive = !this.bugTrackerActive;
@@ -621,6 +663,8 @@ export default {
 			}
 		};
 		window.addEventListener('keydown', this._onKeyDown);
+		this._onSplitResize = () => this.splitFitNow();
+		window.addEventListener('resize', this._onSplitResize);
 
 		// URL param handler — restores full configuration from URL
 		// Single scale:  ?instrument=guitar&key=A&scale=min5&position=5&view=RHP&capo=0
@@ -765,12 +809,22 @@ export default {
 		// Clear event listeners
 		Object.keys(mediaQueries).forEach(mq => mediaQueries[mq].removeListener(this[`update.${mq}`]));
 		window.removeEventListener('keydown', this._onKeyDown);
+		window.removeEventListener('resize', this._onSplitResize);
 		clearTimeout(this._ovalWidthFlashTimer);
 		clearTimeout(this._undoFlashTimer);
 		clearTimeout(this._soundFlashTimer);
 	},
 
 	methods: {
+		/** Split mode: shrink the stack of necks to fit the window, and
+		 *  center it top to bottom. */
+		splitFitNow() {
+			const el = this.$refs.splitStack;
+			if (!el || !this.splitMode) return;
+			const pad = 16, h = el.offsetHeight, w = el.offsetWidth;
+			const scale = Math.min(1, (window.innerHeight - 2 * pad) / h, window.innerWidth / w);
+			this.splitFit = { scale, top: Math.max(pad, (window.innerHeight - h * scale) / 2) };
+		},
 		openBugReport() {
 			this.bugTrackerFocusId = null;
 			this.bugTrackerTab     = 'report';
@@ -1257,6 +1311,44 @@ export default {
 	z-index: 5;
 	letter-spacing: 0.03em;
 	@include outline-text(1px);
+}
+
+.split-necks {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	overflow: hidden;
+	background: #0b3a5c;
+}
+
+.split-necks__water {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	pointer-events: none;
+}
+
+// Shrunk (splitFitNow) so every neck fits on the screen, and centered.
+.split-necks__stack {
+	position: absolute;
+	left: 50%;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	transform-origin: top center;
+}
+
+.split-necks__hint {
+	position: fixed;
+	right: 14px;
+	bottom: 10px;
+	color: #fff;
+	font-size: 13px;
+	opacity: 0.8;
+	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+	pointer-events: none;
 }
 
 .bg-and-frets > .scale-titles {
