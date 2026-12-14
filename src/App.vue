@@ -33,7 +33,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		aria-label="Split view: one neck per entry"
 		@click.self="splitMode = false"
 		)
-		img.split-necks__water(src="master_background.png" alt="")
+		//- The brand's water: Fish Frets' photo, or plain aqua for Frets.
+		img.split-necks__water(v-if="brand.background.image" :src="brand.background.image" alt="")
+		div.split-necks__water(v-else :style="{ backgroundColor: brand.background.color }")
 		div.split-necks__stack(
 			ref="splitStack"
 			:style="{ width: `${backgroundSize.width}px`, transform: `translateX(-50%) scale(${splitFit.scale})`, top: `${splitFit.top}px` }"
