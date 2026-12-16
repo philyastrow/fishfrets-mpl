@@ -240,6 +240,7 @@ import { findBackground, findBackgroundImage, findBackgroundTransform } from '@/
 import { SEQ_COLOR_VALUES }  from '@/modules/constants'
 import { mediaQueries }      from '@/stores/main'
 import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
+import { cycleGuitarStyle } from '@/modules/guitarStyles'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -628,6 +629,15 @@ export default {
 			if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'v' || e.key === 'V')) {
 				e.preventDefault();
 				cycleBrand();
+				return;
+			}
+			// Ctrl-I ("instrument") cycles guitar bodies and headstocks on the
+			// drawn-fretboard brands (Frets, Smilin' Frets; Phil, 2026-12-16).
+			// 6-string guitar only. Not Ctrl-G: Chrome keeps that for Gemini.
+			if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'i' || e.key === 'I') && brand.instrumentArt === 'fretboard') {
+				e.preventDefault();
+				if (this.instrument !== 'guitar') { this.flashSound('Bodies: 6-string guitar only'); return; }
+				this.flashSound(cycleGuitarStyle().name);
 				return;
 			}
 			if (e.ctrlKey && e.key === 'o') {
