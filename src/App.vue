@@ -76,6 +76,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 			//- Sub-pages links (mobile)
 			nav.header__sublinks(v-if="isMobileDevice")
 				div.sublinks__item(v-show="isMobileDevice && subpage == 'fretboard'" @click.left="scrollToSequences"): font-awesome-icon(:icon="['fas', 'list']")
+				div.sublinks__item(v-show="isMobileDevice && subpage == 'fretboard'" @click.left="shareLink" title="Share a link to this view"): font-awesome-icon(:icon="['fas', 'arrow-up-from-bracket']")
 				div.sublinks__item(v-show="isMobileDevice && subpage == 'fretboard'" @click.left="subpage =  'settings'"): font-awesome-icon(:icon="['fas', 'gear']")
 				div.sublinks__item(v-show="isMobileDevice && subpage != 'fretboard'" @click.left="subpage = 'fretboard'"): font-awesome-icon(:icon="['fas', 'arrow-left']")
 
@@ -241,6 +242,7 @@ import { SEQ_COLOR_VALUES }  from '@/modules/constants'
 import { mediaQueries }      from '@/stores/main'
 import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
 import { cycleGuitarStyle } from '@/modules/guitarStyles'
+import { buildShareUrl }     from '@/modules/shareUrl'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -862,6 +864,26 @@ export default {
 		// Scales & arpeggios live below the fretboard on the same mobile
 		// screen now (not a separate subpage) -- the header's list icon just
 		// scrolls down to them instead of switching views.
+		/** Phone share button: the phone's share sheet when it has one
+		 *  (Messages, Mail, AirDrop...), else copy the link. Same link as
+		 *  desktop Export > Copy URL (Bradley, 2026-12-16). */
+		async shareLink() {
+			const url = buildShareUrl(this.$store.state);
+			if (navigator.share) {
+				try {
+					await navigator.share({ title: this.brand.name, url });
+					return;
+				} catch (e) {
+					if (e && e.name === 'AbortError') return;
+				}
+			}
+			try {
+				await navigator.clipboard.writeText(url);
+				this.flashSound('Link copied');
+			} catch (e) {
+				window.prompt('Copy this link:', url);
+			}
+		},
 		scrollToSequences() {
 			document.querySelector('.FretboardSequences')?.scrollIntoView({ behavior: 'smooth' });
 		},

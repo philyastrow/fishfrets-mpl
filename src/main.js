@@ -37,7 +37,7 @@ import {
 	faList, faGear, faGauge, faChevronDown, faChevronUp, faEyeSlash, faEllipsis,
 	faMusic, faArrowCircleUp, faMoon, faHandPaper, faArrowsV, faListOl,
 	faInfoCircle, faCamera, faFileImage, faPlus, faTrashAlt, faBullseye, faCross, faArrowsUpDown, faHand, faTrashCan, faPaintRoller, faCircle,
-	faCircleQuestion, faBook, faLink, faMagnifyingGlass, faCirclePlay,
+	faCircleQuestion, faBook, faLink, faMagnifyingGlass, faCirclePlay, faArrowUpFromBracket,
 } from '@fortawesome/free-solid-svg-icons';
 import {faGithub} from '@fortawesome/free-brands-svg-icons'
 library.add(
@@ -46,7 +46,7 @@ library.add(
 	faMusic, faArrowCircleUp, faMoon, faHandPaper, faArrowsV, faListOl,
 	faInfoCircle, faCamera, faFileImage, faPlus, faTrashAlt, faBullseye,
 	faCross, faArrowsUpDown, faHand, faTrashCan, faPaintRoller, faCircle,
-	faCircleQuestion, faBook, faLink, faMagnifyingGlass, faCirclePlay
+	faCircleQuestion, faBook, faLink, faMagnifyingGlass, faCirclePlay, faArrowUpFromBracket
 );
 
 window.saveAs = saveAs;
