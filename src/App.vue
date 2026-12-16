@@ -632,7 +632,7 @@ export default {
 				return;
 			}
 			// Ctrl-I ("instrument") cycles guitar bodies and headstocks on the
-			// drawn-fretboard brands (Frets, Smilin' Frets; Phil, 2026-12-16).
+			// drawn-fretboard brands (Flex Frets, Smilin' Frets; Phil, 2026-12-16).
 			// 6-string guitar only. Not Ctrl-G: Chrome keeps that for Gemini.
 			if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'i' || e.key === 'I') && brand.instrumentArt === 'fretboard') {
 				e.preventDefault();
