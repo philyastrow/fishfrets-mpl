@@ -327,7 +327,7 @@ export default {
 			splitFit:         { scale: 1, top: 0 },
 			// Phone layout prototype (?phone=1, see modules/phoneMode.js).
 			phoneOn:          readPhoneMode(),
-			phoneFit:         { scale: 1, length: 0, transform: '' },
+			phoneFit:         { scale: 1, stringGap: 0, length: 0, transform: '' },
 			isPortraitRaw:    !mediaQueries.isLayoutLandscape.matches,
 		}
 	},
@@ -359,9 +359,11 @@ export default {
 		isPhone() {
 			return this.phoneOn && this.isMobileDevice && this.isPortraitRaw;
 		},
-		/** Notes about 44px across on screen once the neck is scaled up. */
+		/** Notes up to 44px across on screen, but never wider than the
+		 *  space between strings. */
 		phoneNoteSize() {
-			return 44 / (40 * (this.phoneFit.scale || 1));
+			const onScreen = Math.min(44, 0.92 * (this.phoneFit.stringGap || 44));
+			return onScreen / (40 * (this.phoneFit.scale || 1));
 		},
 		/** The phone top bar's scale chips. */
 		phoneChips() {
@@ -969,22 +971,40 @@ export default {
 			// board is where the notes are. Measure with the turn undone.
 			const saved = root.style.transform;
 			root.style.transform = 'none';
-			const origin = root.getBoundingClientRect().top;
-			const boxes  = [...root.querySelectorAll('.FretboardViewerFret .fret__note')]
+			const box   = root.getBoundingClientRect();
+			const notes = [...root.querySelectorAll('.FretboardViewerFret .fret__note')]
 				.map(el => el.getBoundingClientRect())
-				.filter(r => r.height > 0);
+				.filter(r => r.height > 0)
+				.map(r => ({ x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }))
+				// Notes for frets an instrument doesn't have sit off the photo.
+				.filter(p => p.y >= 0 && p.y <= root.offsetHeight);
 			root.style.transform = saved;
-			// Note centers, not edges: note size follows the fit, and edges
-			// would feed back into it. Half a string's spacing either side.
-			// Notes for frets an instrument doesn't have sit off the photo.
-			const height  = root.offsetHeight;
-			const centers = boxes.map(r => r.top + r.height / 2 - origin).filter(y => y >= 0 && y <= height);
-			if (!centers.length) return;
-			const first   = Math.min(...centers);
-			const last    = Math.max(...centers);
+			if (!notes.length) return;
+
+			// Across the strings: note centers, not edges (note size follows
+			// the fit), plus half a string's spacing either side.
+			const ys      = notes.map(p => p.y);
+			const first   = Math.min(...ys);
+			const last    = Math.max(...ys);
 			const strings = instruments[this.instrument].nbStrings;
-			const spacing = (last - first) / Math.max(1, strings - 1);
-			this.phoneFit = phoneNeckFit(window.innerWidth, first - spacing / 2, last - first + spacing);
+			const gap     = (last - first) / Math.max(1, strings - 1);
+
+			// Along the neck: one column of notes per fret, nut first.
+			const cols  = [...new Set(notes.map(p => Math.round(p.x)))].sort((a, b) => a - b);
+			const at    = i => cols[Math.min(i, cols.length - 1)];
+			const start = Math.max(0, at(0) - gap * 1.2);
+			const end   = at(12) + (at(13) - at(12)) * 0.6;
+
+			const fit = phoneNeckFit({
+				screenW:  window.innerWidth,
+				viewH:    window.innerHeight - 52 - 64,
+				boardTop: first - gap / 2,
+				boardH:   last - first + gap,
+				start,
+				end,
+			});
+			fit.stringGap = gap * fit.scale;
+			this.phoneFit = fit;
 		},
 		scrollToSequences() {
 			document.querySelector('.FretboardSequences')?.scrollIntoView({ behavior: 'smooth' });
