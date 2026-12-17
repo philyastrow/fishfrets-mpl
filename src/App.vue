@@ -622,7 +622,18 @@ export default {
 		});
 		observer.observe(ref);
 
-		this._onPhoneResize = () => this.fitPhoneNeck();
+		// Only a new width (turning the phone) refits the neck. On iPhone the
+		// page height changes as Safari's toolbars hide and show while
+		// scrolling, which used to change the zoom on every scroll (Phil,
+		// 2026-12-17: "Scroll either way should not change the zoom").
+		this._phoneW = window.innerWidth;
+		this._phoneH = window.innerHeight;
+		this._onPhoneResize = () => {
+			if (window.innerWidth === this._phoneW) return;
+			this._phoneW = window.innerWidth;
+			this._phoneH = window.innerHeight;
+			this.fitPhoneNeck();
+		};
 		window.addEventListener('resize', this._onPhoneResize);
 		if (this.phoneOn) {
 			this._onGesture = e => { if (this.isPhone) e.preventDefault(); };  // iOS Safari's own pinch
@@ -1048,8 +1059,11 @@ export default {
 		/** Height of the neck's window: between the bars, or between the
 		 *  top bar and an open sheet. */
 		phoneViewH() {
-			const bottom = this.phoneSheet ? window.innerHeight * PHONE_SHEET_SHARE : 64;
-			return window.innerHeight - 52 - bottom;
+			// The height when the width last changed, not now: it moves with
+			// Safari's toolbars (see _onPhoneResize).
+			const h      = this._phoneH || window.innerHeight;
+			const bottom = this.phoneSheet ? h * PHONE_SHEET_SHARE : 64;
+			return h - 52 - bottom;
 		},
 		/** A sheet opened or closed: refit the neck to the room left. */
 		onPhoneSheet(id) {

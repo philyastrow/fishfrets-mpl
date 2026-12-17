@@ -61,7 +61,7 @@ div.FretboardViewerFret
 			:style="position"
 
 			@click="onNoteClick"
-			@mouseenter="showTooltip = isActive"
+			@mouseenter="showTooltip = isActive && canHover"
 			@mouseleave="showTooltip = false"
 		)
 			//- Partial-capo toggle (bug 20260914-4 UI follow-up -- Phil: the old
@@ -204,6 +204,9 @@ export default {
 	data() {
 		return {
 			showTooltip: false,
+			// A mouse, not a finger: the hover tooltip only for those (see
+			// the note styles' @media (hover: hover)).
+			canHover: typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches,
 		}
 	},
 
@@ -783,8 +786,14 @@ function modeForSequence(sequence) {
 	&.is-active {
 		opacity: 1;
 
-		&:hover {
-			filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.4));
+		// Hover effects only where there is a real hover (mouse): on iPhone,
+		// a tap that makes something appear on hover is spent showing it,
+		// so the note needed a second tap to sound (Phil, 2026-12-17; stack
+		// item "iPhone: off-scale notes need two taps", 2026-10-05).
+		@media (hover: hover) {
+			&:hover {
+				filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.4));
+			}
 		}
 
 		// Highlighted interval (the 1/3/5 pills): stays a round bubble with a
@@ -803,12 +812,17 @@ function modeForSequence(sequence) {
 
 		// Hidden by hand (bug 20261012-2): faint on hover, so it can be found
 		// and clicked back on.
-		&.is-hidden-by-hand:hover {
-			opacity: 0.45;
-			cursor: pointer;
+		@media (hover: hover) {
+			&.is-hidden-by-hand:hover {
+				opacity: 0.45;
+				cursor: pointer;
+			}
+			&:hover {
+				color: var(--color--text);
+				opacity: 1;
+			}
 		}
 
-		&:hover,
 		&.is-open-string,
 		&.is-capo-string,
 		&.is-nut-string,
