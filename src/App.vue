@@ -54,7 +54,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 		//- Header
 		//----------------------------------------------------------------------
 		//- Phone layout (?phone=1): its own top and bottom bars instead.
-		PhoneChrome(v-if="isPhone" :chips="phoneChips" @share="shareLink")
+		PhoneChrome(v-if="isPhone" :chips="phoneChips" @share="shareLink" @sheet="onPhoneSheet")
 		header.header(v-if="!isPhone" v-mods="{isMobileDevice}")
 			//- Logo
 			div.header__logo(v-show="!isMobileDevice || subpage == 'fretboard'")
@@ -137,7 +137,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 
 					div.version-stamp(v-if="!isMobileDevice") {{ brand.versionStamp }} {{ version }}
 				FretboardOvals
-				PositionNudgers(:style="nudgerStyle")
+				PositionNudgers(v-if="!isPhone" :style="nudgerStyle")
 				//- Bug button (Phil + Bradley, 2026-11-18): one tap opens Report
 				//- Bug, for mid-lesson bugs on a tablet with no Ctrl-B. Sits below
 				//- the lower-left tuning peg. On everywhere by default (2026-12-10);
@@ -176,6 +176,10 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 		//----------------------------------------------------------------------
 		//- Song mode: chord list -> one fretboard setup per chord
 		SongPanel(v-if="songModeActive")
+
+		//- Phone layout: the < > position buttons stay mid-screen at the
+		//- left, as ^ v, instead of scrolling with the neck (Phil, 2026-12-17).
+		div.phone-nudgers(v-if="isPhone && !phoneSheet"): PositionNudgers
 
 		//- Tuner, Listen and Roman Numerals. In the phone layout they dock
 		//- above the bottom bar, so the neck stays in view above them.
@@ -250,7 +254,7 @@ import { mediaQueries }      from '@/stores/main'
 import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
 import { cycleGuitarStyle } from '@/modules/guitarStyles'
 import { buildShareUrl }     from '@/modules/shareUrl'
-import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH, PHONE_FRETS_IN_VIEW } from '@/modules/phoneMode'
+import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH, PHONE_ZOOMS, PHONE_SHEET_SHARE, readPhoneZoom, savePhoneZoom, zoomAfterPinch } from '@/modules/phoneMode'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -288,6 +292,10 @@ function readBugButtonSetting() {
 	if (saved) return saved === 'on';
 	return true;   // on everywhere by default (Phil + Bradley, 2026-12-10: bugs come up mid-lesson)
 }
+
+/** Distance between two touches, and their midpoint's screen y. */
+function touchGap([a, b]) { return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+function touchMidY([a, b]) { return (a.clientY + b.clientY) / 2; }
 
 export default {
 	name: 'App',
@@ -327,7 +335,9 @@ export default {
 			splitFit:         { scale: 1, top: 0 },
 			// Phone layout prototype (?phone=1, see modules/phoneMode.js).
 			phoneOn:          readPhoneMode(),
-			phoneFit:         { scale: 1, stringGap: 0, length: 0, transform: '' },
+			phoneFit:         { scale: 1, start: 0, stringGap: 0, length: 0, transform: '' },
+			phoneZoom:        readPhoneZoom(),
+			phoneSheet:       null,
 			isPortraitRaw:    !mediaQueries.isLayoutLandscape.matches,
 		}
 	},
@@ -446,6 +456,7 @@ export default {
 					transformOrigin:   '0 0',
 					transform:         this.phoneFit.transform,
 					'--font-size-scale': 0.62,
+					'--phone-scale':     this.phoneFit.scale,
 				});
 			}
 			return style;
@@ -613,6 +624,14 @@ export default {
 
 		this._onPhoneResize = () => this.fitPhoneNeck();
 		window.addEventListener('resize', this._onPhoneResize);
+		if (this.phoneOn) {
+			this._onGesture = e => { if (this.isPhone) e.preventDefault(); };  // iOS Safari's own pinch
+			window.addEventListener('touchstart',   this.onPhoneTouchStart, { passive: true });
+			window.addEventListener('touchmove',    this.onPhoneTouchMove,  { passive: false });
+			window.addEventListener('touchend',     this.onPhoneTouchEnd);
+			window.addEventListener('touchcancel',  this.onPhoneTouchEnd);
+			window.addEventListener('gesturestart', this._onGesture);
+		}
 		this.$nextTick(this.fitPhoneNeck);
 
 		// After a Ctrl-V brand switch, say which brand this is now.
@@ -897,6 +916,11 @@ export default {
 		window.removeEventListener('keydown', this._onKeyDown);
 		window.removeEventListener('resize', this._onSplitResize);
 		window.removeEventListener('resize', this._onPhoneResize);
+		window.removeEventListener('touchstart',   this.onPhoneTouchStart);
+		window.removeEventListener('touchmove',    this.onPhoneTouchMove);
+		window.removeEventListener('touchend',     this.onPhoneTouchEnd);
+		window.removeEventListener('touchcancel',  this.onPhoneTouchEnd);
+		window.removeEventListener('gesturestart', this._onGesture);
 		clearTimeout(this._ovalWidthFlashTimer);
 		clearTimeout(this._undoFlashTimer);
 		clearTimeout(this._soundFlashTimer);
@@ -968,7 +992,7 @@ export default {
 		/** Phone layout: turn and scale the neck to run down the screen. The
 		 *  board's place in the photo is read from the laid-out (unturned)
 		 *  page, so every instrument fits without new measurements. */
-		fitPhoneNeck() {
+		fitPhoneNeck(anchor) {
 			if (!this.isPhone) return;
 			const root = this.$refs.bgAndFrets;
 			if (!root) return;
@@ -998,12 +1022,12 @@ export default {
 			const cols  = [...new Set(notes.map(p => Math.round(p.x)))].sort((a, b) => a - b);
 			const at    = i => cols[Math.min(i, cols.length - 1)];
 			const start = Math.max(0, at(0) - gap * 1.2);
-			const n     = PHONE_FRETS_IN_VIEW;
+			const n     = this.phoneSheet ? PHONE_ZOOMS.out : this.phoneZoom;
 			const end   = at(n) + (at(n + 1) - at(n)) * 0.6;
 
 			const fit = phoneNeckFit({
 				screenW:  window.innerWidth,
-				viewH:    window.innerHeight - 52 - 64,
+				viewH:    this.phoneViewH(),
 				boardTop: first - gap / 2,
 				boardH:   last - first + gap,
 				start,
@@ -1011,13 +1035,70 @@ export default {
 			});
 			fit.stringGap = gap * fit.scale;
 			this.phoneFit = fit;
-			this.$nextTick(this.scrollPhoneToNotes);
+			if (anchor && anchor.x !== undefined) {
+				// After a pinch: keep the fret that was under the fingers there.
+				this.$nextTick(() => {
+					const y = this.phoneNeckTop() + fit.scale * (anchor.x - fit.start);
+					window.scrollTo({ top: Math.max(0, y - anchor.screenY) });
+				});
+			} else {
+				this.$nextTick(this.scrollPhoneToNotes);
+			}
+		},
+		/** Height of the neck's window: between the bars, or between the
+		 *  top bar and an open sheet. */
+		phoneViewH() {
+			const bottom = this.phoneSheet ? window.innerHeight * PHONE_SHEET_SHARE : 64;
+			return window.innerHeight - 52 - bottom;
+		},
+		/** A sheet opened or closed: refit the neck to the room left. */
+		onPhoneSheet(id) {
+			this.phoneSheet = id;
+			this.$nextTick(() => this.fitPhoneNeck());
+		},
+		/** Page y of the top of the turned neck. */
+		phoneNeckTop() {
+			const el = this.$refs.bgAndFrets?.parentElement;
+			return el ? el.getBoundingClientRect().top + window.scrollY : 0;
+		},
+		/** Phone layout: switch between the two zooms (12 or 7 frets),
+		 *  keeping the spot at screenY where it is. */
+		setPhoneZoom(frets, screenY = window.innerHeight / 2) {
+			if (frets === this.phoneZoom) return;
+			const { scale, start } = this.phoneFit;
+			const x = (window.scrollY + screenY - this.phoneNeckTop()) / scale + start;
+			this.phoneZoom = frets;
+			savePhoneZoom(frets);
+			this.fitPhoneNeck({ x, screenY });
+		},
+		/** Two-finger pinch on the phone layout: only two zoom levels, so a
+		 *  pinch just picks one when the fingers lift. The browser's own
+		 *  zoom is blocked so the page doesn't scale as well. */
+		onPhoneTouchStart(e) {
+			if (!this.isPhone || this.phoneSheet || e.touches.length !== 2) return;
+			this._pinch = { from: touchGap(e.touches), ratio: 1, y: touchMidY(e.touches) };
+		},
+		onPhoneTouchMove(e) {
+			if (!this._pinch || e.touches.length !== 2) return;
+			e.preventDefault();
+			this._pinch.ratio = touchGap(e.touches) / this._pinch.from;
+		},
+		onPhoneTouchEnd() {
+			if (!this._pinch) return;
+			const { ratio, y } = this._pinch;
+			this._pinch = null;
+			this.setPhoneZoom(zoomAfterPinch(this.phoneZoom, ratio), y);
 		},
 		/** Phone layout: when the scales sit in one position, scroll so it's
 		 *  in view, a little below the top bar. Whole-neck scales start at
 		 *  the nut. */
 		scrollPhoneToNotes() {
 			if (!this.isPhone) return;
+			// A sheet is open: the neck is zoomed out to the nut-to-12th view.
+			if (this.phoneSheet) {
+				window.scrollTo({ top: 0, behavior: 'smooth' });
+				return;
+			}
 			const root = this.$refs.bgAndFrets;
 			const ys = [...(root?.querySelectorAll('.fret__note.is-active') || [])]
 				.map(el => el.getBoundingClientRect())
@@ -1026,7 +1107,7 @@ export default {
 			if (!ys.length) return;
 			const top  = Math.min(...ys);
 			const span = Math.max(...ys) - top;
-			const view = window.innerHeight - 52 - 64;
+			const view = this.phoneViewH();
 			const scrollTop = 52;  // the board's own top, in the page
 			const target = span > view ? 0 : Math.max(0, top - scrollTop - view * 0.12);
 			// Already near the nut: leave the nut in view.
@@ -1462,6 +1543,10 @@ export default {
 }
 
 // Room for the phone layout's fixed top and bottom bars (PhoneChrome).
+// pan-y: the browser scrolls but leaves pinching to the app's two zooms.
+.root.is-phone {
+	touch-action: pan-y;
+}
 .root.is-phone .App {
 	padding-top: 52px;
 	padding-bottom: calc(64px + env(safe-area-inset-bottom));
@@ -1696,6 +1781,24 @@ export default {
 
 @use "@/styles/global";
 
+// Phone layout: the position buttons, fixed mid-screen at the left. Each
+// round button is turned so < > read as ^ v (up the screen = toward the nut).
+.phone-nudgers {
+	position: fixed;
+	z-index: 45;
+	left: 4px;
+	top: calc(52px + (100vh - 52px - 64px) / 2);
+	transform: translateY(-50%);
+
+	.PositionNudgers {
+		position: static;
+		flex-direction: column;
+		transform: none !important;
+	}
+	.PositionNudgers .nudger            { transform: rotate(90deg); }
+	.PositionNudgers .nudger.is-holding { transform: rotate(90deg) scale(1.15); }
+}
+
 // Phone layout (?phone=1): the neck is turned 90°, so its letters and
 // numbers are turned back upright. Global: they live in child components.
 .bg-and-frets.is-phone {
@@ -1703,6 +1806,18 @@ export default {
 	.fret-number__text,
 	.PositionNudgers button {
 		transform: rotate(-90deg);
+	}
+	// "7th Position": a plain bold face reads better small and sideways than
+	// the hand-drawn one (Phil, 2026-12-17).
+	.PositionBracket .label {
+		// The same size on screen at either zoom (Phil: "needs to be bigger").
+		// Smaller when the neck is zoomed far out (a sheet is open).
+		font-size: calc(min(24px, 40px * var(--phone-scale, 1)) / var(--phone-scale, 1));
+		font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+		font-weight: 800;
+		letter-spacing: .02em;
+		color: #fff;
+		text-shadow: 0 0 3px #000, 0 0 3px #000, 1px 1px 2px #000;
 	}
 }
 
