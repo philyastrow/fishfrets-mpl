@@ -254,7 +254,7 @@ import { mediaQueries }      from '@/stores/main'
 import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
 import { cycleGuitarStyle } from '@/modules/guitarStyles'
 import { buildShareUrl }     from '@/modules/shareUrl'
-import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH, PHONE_ZOOMS, PHONE_SHEET_SHARE, readPhoneZoom, savePhoneZoom, zoomAfterPinch } from '@/modules/phoneMode'
+import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH, PHONE_ZOOMS, PHONE_SHEET_SHARE, readPhoneZoom, savePhoneZoom, clampPhoneZoom } from '@/modules/phoneMode'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -1030,11 +1030,27 @@ export default {
 			const gap     = (last - first) / Math.max(1, strings - 1);
 
 			// Along the neck: one column of notes per fret, nut first.
-			const cols  = [...new Set(notes.map(p => Math.round(p.x)))].sort((a, b) => a - b);
-			const at    = i => cols[Math.min(i, cols.length - 1)];
-			const start = Math.max(0, at(0) - gap * 1.2);
-			const n     = this.phoneSheet ? PHONE_ZOOMS.out : this.phoneZoom;
-			const end   = at(n) + (at(n + 1) - at(n)) * 0.6;
+			const cols = [...new Set(notes.map(p => Math.round(p.x)))].sort((a, b) => a - b);
+			// Kept so a pinch can rescale every frame without measuring.
+			this._phoneBoard = { first, last, gap, cols };
+			this.applyPhoneZoom(anchor);
+		},
+		/** Scale the measured neck to the zoom (frets in view from the nut,
+		 *  any fraction), keeping anchor.x (unturned px) at anchor.screenY. */
+		applyPhoneZoom(anchor) {
+			const board = this._phoneBoard;
+			if (!board) return;
+			const { first, last, gap, cols } = board;
+			const lastFret = cols.length - 1;
+			// Where fret position f falls along the neck, f fractional.
+			const at = f => {
+				const c = Math.max(0, Math.min(f, lastFret));
+				const i = Math.min(Math.floor(c), lastFret - 1);
+				return cols[i] + (cols[i + 1] - cols[i]) * (c - i);
+			};
+			const start = Math.max(0, cols[0] - gap * 1.2);
+			const n     = this.phoneSheet ? PHONE_ZOOMS.out : Math.min(this.phoneZoom, lastFret - 0.6);
+			const end   = at(n + 0.6);
 
 			const fit = phoneNeckFit({
 				screenW:  window.innerWidth,
@@ -1047,7 +1063,7 @@ export default {
 			fit.stringGap = gap * fit.scale;
 			this.phoneFit = fit;
 			if (anchor && anchor.x !== undefined) {
-				// After a pinch: keep the fret that was under the fingers there.
+				// Keep the fret that was under the fingers there.
 				this.$nextTick(() => {
 					const y = this.phoneNeckTop() + fit.scale * (anchor.x - fit.start);
 					window.scrollTo({ top: Math.max(0, y - anchor.screenY) });
@@ -1075,33 +1091,39 @@ export default {
 			const el = this.$refs.bgAndFrets?.parentElement;
 			return el ? el.getBoundingClientRect().top + window.scrollY : 0;
 		},
-		/** Phone layout: switch between the two zooms (12 or 7 frets),
-		 *  keeping the spot at screenY where it is. */
-		setPhoneZoom(frets, screenY = window.innerHeight / 2) {
-			if (frets === this.phoneZoom) return;
+		/** Neck x (unturned px) at page height screenY. */
+		phoneNeckXAt(screenY) {
 			const { scale, start } = this.phoneFit;
-			const x = (window.scrollY + screenY - this.phoneNeckTop()) / scale + start;
-			this.phoneZoom = frets;
-			savePhoneZoom(frets);
-			this.fitPhoneNeck({ x, screenY });
+			return (window.scrollY + screenY - this.phoneNeckTop()) / scale + start;
 		},
-		/** Two-finger pinch on the phone layout: only two zoom levels, so a
-		 *  pinch just picks one when the fingers lift. The browser's own
-		 *  zoom is blocked so the page doesn't scale as well. */
+		/** Two-finger pinch on the phone layout: zooms smoothly, any amount,
+		 *  keeping the spot between the fingers under them (Phil, 2026-12-17:
+		 *  "Infinite zoom would be great"; it was two fixed zooms). The
+		 *  browser's own zoom is blocked so the bars don't scale too. */
 		onPhoneTouchStart(e) {
 			if (!this.isPhone || this.phoneSheet || e.touches.length !== 2) return;
-			this._pinch = { from: touchGap(e.touches), ratio: 1, y: touchMidY(e.touches) };
+			const y = touchMidY(e.touches);
+			this._pinch = { from: touchGap(e.touches), zoom: this.phoneZoom, x: this.phoneNeckXAt(y), y };
 		},
 		onPhoneTouchMove(e) {
 			if (!this._pinch || e.touches.length !== 2) return;
 			e.preventDefault();
-			this._pinch.ratio = touchGap(e.touches) / this._pinch.from;
+			const p = this._pinch;
+			// Spread the fingers twice as far: half as many frets in view.
+			p.next = clampPhoneZoom(p.zoom * p.from / Math.max(1, touchGap(e.touches)));
+			p.y    = touchMidY(e.touches);
+			if (p.frame) return;
+			p.frame = requestAnimationFrame(() => {
+				p.frame = null;
+				if (this._pinch !== p) return;
+				this.phoneZoom = p.next;
+				this.applyPhoneZoom({ x: p.x, screenY: p.y });
+			});
 		},
 		onPhoneTouchEnd() {
 			if (!this._pinch) return;
-			const { ratio, y } = this._pinch;
 			this._pinch = null;
-			this.setPhoneZoom(zoomAfterPinch(this.phoneZoom, ratio), y);
+			savePhoneZoom(this.phoneZoom);
 		},
 		/** Phone layout: when the scales sit in one position, scroll so it's
 		 *  in view, a little below the top bar. Whole-neck scales start at
@@ -1824,14 +1846,13 @@ export default {
 	// "7th Position": a plain bold face reads better small and sideways than
 	// the hand-drawn one (Phil, 2026-12-17).
 	.PositionBracket .label {
-		// The same size on screen at either zoom (Phil: "needs to be bigger").
-		// Smaller when the neck is zoomed far out (a sheet is open).
-		font-size: calc(min(24px, 40px * var(--phone-scale, 1)) / var(--phone-scale, 1));
+		// About the same size on screen at any zoom, a bit smaller when the
+		// neck is zoomed far out. In the scale's color, like the desktop
+		// (Phil, 2026-12-17: "smaller", "same font color as the scale").
+		font-size: calc(min(18px, 32px * var(--phone-scale, 1)) / var(--phone-scale, 1));
 		font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
 		font-weight: 800;
 		letter-spacing: .02em;
-		color: #fff;
-		text-shadow: 0 0 3px #000, 0 0 3px #000, 1px 1px 2px #000;
 	}
 }
 
