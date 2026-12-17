@@ -250,7 +250,7 @@ import { mediaQueries }      from '@/stores/main'
 import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
 import { cycleGuitarStyle } from '@/modules/guitarStyles'
 import { buildShareUrl }     from '@/modules/shareUrl'
-import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH } from '@/modules/phoneMode'
+import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH, PHONE_FRETS_IN_VIEW } from '@/modules/phoneMode'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -559,6 +559,11 @@ export default {
 			},
 		},
 		backgroundSize()  { this.$nextTick(this.fitPhoneNeck); },
+		// Phone layout: a new key, scale or position scrolls it into view.
+		displayedSequences: {
+			deep: true,
+			handler() { if (this.isPhone) setTimeout(this.scrollPhoneToNotes, 60); },
+		},
 	},
 
 	created() {
@@ -993,7 +998,8 @@ export default {
 			const cols  = [...new Set(notes.map(p => Math.round(p.x)))].sort((a, b) => a - b);
 			const at    = i => cols[Math.min(i, cols.length - 1)];
 			const start = Math.max(0, at(0) - gap * 1.2);
-			const end   = at(12) + (at(13) - at(12)) * 0.6;
+			const n     = PHONE_FRETS_IN_VIEW;
+			const end   = at(n) + (at(n + 1) - at(n)) * 0.6;
 
 			const fit = phoneNeckFit({
 				screenW:  window.innerWidth,
@@ -1005,6 +1011,26 @@ export default {
 			});
 			fit.stringGap = gap * fit.scale;
 			this.phoneFit = fit;
+			this.$nextTick(this.scrollPhoneToNotes);
+		},
+		/** Phone layout: when the scales sit in one position, scroll so it's
+		 *  in view, a little below the top bar. Whole-neck scales start at
+		 *  the nut. */
+		scrollPhoneToNotes() {
+			if (!this.isPhone) return;
+			const root = this.$refs.bgAndFrets;
+			const ys = [...(root?.querySelectorAll('.fret__note.is-active') || [])]
+				.map(el => el.getBoundingClientRect())
+				.filter(r => r.height > 0)
+				.map(r => r.top + window.scrollY);
+			if (!ys.length) return;
+			const top  = Math.min(...ys);
+			const span = Math.max(...ys) - top;
+			const view = window.innerHeight - 52 - 64;
+			const scrollTop = 52;  // the board's own top, in the page
+			const target = span > view ? 0 : Math.max(0, top - scrollTop - view * 0.12);
+			// Already near the nut: leave the nut in view.
+			window.scrollTo({ top: target < view * 0.35 ? 0 : target, behavior: 'smooth' });
 		},
 		scrollToSequences() {
 			document.querySelector('.FretboardSequences')?.scrollIntoView({ behavior: 'smooth' });
