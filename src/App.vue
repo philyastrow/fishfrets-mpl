@@ -13,7 +13,7 @@
 <template lang="pug">
 
 
-div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
+div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 
 	transition(name="oval-width-flash")
 		div.oval-width-flash(v-if="ovalWidthFlash !== null") Oval Fret Width: {{ ovalWidthFlash || 'Auto' }}
@@ -53,7 +53,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		//----------------------------------------------------------------------	
 		//- Header
 		//----------------------------------------------------------------------
-		header.header(v-mods="{isMobileDevice}")
+		//- Phone layout (?phone=1): its own top and bottom bars instead.
+		PhoneChrome(v-if="isPhone" :chips="phoneChips" @share="shareLink")
+		header.header(v-if="!isPhone" v-mods="{isMobileDevice}")
 			//- Logo
 			div.header__logo(v-show="!isMobileDevice || subpage == 'fretboard'")
 				font-awesome-icon.logo__icon(
@@ -90,10 +92,12 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 
 		div.instrument-background-scroll(
 			v-show="!isMobileDevice || subpage == 'fretboard'"
-			v-mods="{ isMobileDevice, isLayoutLandscape }"
+			v-mods="{ isMobileDevice, isLayoutLandscape, isPhone }"
+			:style="isPhone ? { height: `${phoneFit.length}px` } : {}"
 		)
 			div.bg-and-frets(
-				v-mods="{isMobileDevice, isLayoutLandscape, isShortScreen, isFlippedVert}"
+				ref="bgAndFrets"
+				v-mods="{isMobileDevice, isLayoutLandscape, isShortScreen, isFlippedVert, isPhone}"
 				:style="bgAndFretsStyle"
 			)
 				img.background-background(
@@ -126,9 +130,9 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 					v-mods="{ isLargeInstrument }"
 				)
 					FretboardViewer(
-						:is-vertical="isMobileDevice && !isLayoutLandscape"
+						:is-vertical="isMobileDevice && !isLayoutLandscape && !isPhone"
 						v-mods="{ isLargeInstrument }"
-						:style="isMobileDevice ? { '--note-size-scale': mobileNoteSize } : {}"
+						:style="isPhone ? { '--note-size-scale': phoneNoteSize } : isMobileDevice ? { '--note-size-scale': mobileNoteSize } : {}"
 						)
 
 					div.version-stamp(v-if="!isMobileDevice") {{ brand.versionStamp }} {{ version }}
@@ -173,14 +177,17 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		//- Song mode: chord list -> one fretboard setup per chord
 		SongPanel(v-if="songModeActive")
 
-		//- Tuner Panel
-		TunerPanel(v-if="tunerActive")
+		//- Tuner, Listen and Roman Numerals. In the phone layout they dock
+		//- above the bottom bar, so the neck stays in view above them.
+		div.tool-panels(v-mods="{ isPhone }")
+			//- Tuner Panel
+			TunerPanel(v-if="tunerActive")
 
-		//- Listen mode (Ctrl-L)
-		ListenPanel(v-if="listenActive")
+			//- Listen mode (Ctrl-L)
+			ListenPanel(v-if="listenActive")
 
-		//- Roman Numerals mode (Display menu)
-		RomanPanel(v-if="romanActive")
+			//- Roman Numerals mode (Display menu)
+			RomanPanel(v-if="romanActive")
 
 		//- Bug Tracker
 		BugTracker(v-if="bugTrackerActive" :initialTab="bugTrackerTab" :initialBugId="bugTrackerFocusId" @close="bugTrackerActive = false")
@@ -205,7 +212,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		//- seeing the entries").
 		div.jam-study(v-mods="{ isSide: isJamSide }")
 			JamPanel(v-if="jamModeActive" :isSide="isJamSide" @entries-mode="jamEntriesMode = $event")
-			div.jam-study__sequences: FretboardSequences(v-show="!isMobileDevice || subpage == 'fretboard'")
+			div.jam-study__sequences: FretboardSequences(v-show="!isPhone && (!isMobileDevice || subpage == 'fretboard')")
 
 		//----------------------------------------------------------------------
 		//- Footer
@@ -213,7 +220,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings}")
 		footer.footer(v-if="!isMobileDevice"): nav.nav
 
 	//- Portrait mode overlay for mobile
-	div.portrait-overlay(v-if="isMobileDevice && !isLayoutLandscape")
+	div.portrait-overlay(v-if="isMobileDevice && !isLayoutLandscape && !isPhone")
 		div.portrait-message
 			div.portrait-icon 🎸
 			p.portrait-text Please rotate your phone
@@ -243,6 +250,7 @@ import { mediaQueries }      from '@/stores/main'
 import { brand, brandLogo, brandJustSwitched, cycleBrand } from '@/brands'
 import { cycleGuitarStyle } from '@/modules/guitarStyles'
 import { buildShareUrl }     from '@/modules/shareUrl'
+import { readPhoneMode, phoneNeckFit, PHONE_BASE_WIDTH } from '@/modules/phoneMode'
 import { preloadInstrumentFor, setDriveAmount } from '@/modules/audioPreview'
 
 import FretboardSettings     from '@/components/FretboardSettings'
@@ -261,6 +269,7 @@ import JamPanel              from '@/components/JamPanel'
 import StackedNeck           from '@/components/StackedNeck'
 import { applyChordList }    from '@/modules/jam'
 import BugTracker            from '@/components/BugTracker'
+import PhoneChrome           from '@/components/PhoneChrome'
 import { resetAllSettings }  from '@/modules/reset'
 
 const packageJson = require('@/../package.json');
@@ -297,6 +306,7 @@ export default {
 		RomanPanel,
 		SongPanel,
 		JamPanel,
+		PhoneChrome,
 		StackedNeck,
 		BugTracker,
 	},
@@ -315,6 +325,10 @@ export default {
 			jamEntriesMode:   false,
 			splitMode:        false,
 			splitFit:         { scale: 1, top: 0 },
+			// Phone layout prototype (?phone=1, see modules/phoneMode.js).
+			phoneOn:          readPhoneMode(),
+			phoneFit:         { scale: 1, length: 0, transform: '' },
+			isPortraitRaw:    !mediaQueries.isLayoutLandscape.matches,
 		}
 	},
 
@@ -339,6 +353,24 @@ export default {
 		},
 		shouldDisplayHeaderSpacer() {
 			return this.isMobileDevice && this.subpage != 'fretboard'
+		},
+		/** Upright phone with the phone layout on: the neck runs down the
+		 *  screen. Sideways phones keep the usual layout. */
+		isPhone() {
+			return this.phoneOn && this.isMobileDevice && this.isPortraitRaw;
+		},
+		/** Notes about 44px across on screen once the neck is scaled up. */
+		phoneNoteSize() {
+			return 44 / (40 * (this.phoneFit.scale || 1));
+		},
+		/** The phone top bar's scale chips. */
+		phoneChips() {
+			return this.$store.state.sequences.sequences.map(seq => ({
+				id:        seq.id,
+				text:      this.scaleText(seq),
+				color:     seq.color,
+				isVisible: seq.isVisible,
+			}));
 		},
 		isSubpageSettings() {
 			return this.isMobileDevice && this.subpage == 'settings'
@@ -393,16 +425,28 @@ export default {
 		},
 
 		backgroundImage() {
+			if (this.isPhone) return findBackgroundImage(this.instrument, true, false, false);
 			return findBackgroundImage(this.instrument, this.isLayoutLandscape, this.isFlippedHor, this.isFlippedVert);
 		},
 		backgroundTransform() {
+			// One view on the phone: right-handed, player's view.
+			if (this.isPhone) return findBackgroundTransform(this.instrument, false, false);
 			return findBackgroundTransform(this.instrument, this.isFlippedHor, this.isFlippedVert);
 		},
 		bgAndFretsStyle() {
 			const bg = findBackground(this.instrument);
 			const nutOnRight = this.isFlippedHor !== this.isFlippedVert;
 			const nudge = nutOnRight ? (bg.textNudgeRight ?? 0) : 0;
-			return nudge ? { '--text-nudge': `${nudge}%` } : {};
+			const style = nudge ? { '--text-nudge': `${nudge}%` } : {};
+			if (this.isPhone) {
+				Object.assign(style, {
+					width:             `${PHONE_BASE_WIDTH}px`,
+					transformOrigin:   '0 0',
+					transform:         this.phoneFit.transform,
+					'--font-size-scale': 0.62,
+				});
+			}
+			return style;
 		},
 		/** Per-instrument height of the < > position buttons (% from the
 		 *  bottom of the image). The 10-string's image is taller than its
@@ -493,10 +537,26 @@ export default {
 		splitMode(on) {
 			if (on) this.$nextTick(() => requestAnimationFrame(this.splitFitNow));
 		},
-		instrument()              { if (this.audioPreviewActive) preloadInstrumentFor(this.instrument, this.resolvedVoice); },
+		instrument() {
+			if (this.audioPreviewActive) preloadInstrumentFor(this.instrument, this.resolvedVoice);
+			// Again once the new photo has loaded and the notes moved onto it.
+			this.$nextTick(this.fitPhoneNeck);
+			setTimeout(this.fitPhoneNeck, 400);
+		},
 		audioPreviewActive(v)     { if (v) preloadInstrumentFor(this.instrument, this.resolvedVoice); },
 		resolvedVoice(v) { if (this.audioPreviewActive) preloadInstrumentFor(this.instrument, v); },
 		midiDrive(v) { setDriveAmount(v); },
+		isPhone: {
+			immediate: true,
+			handler(on) {
+				if (!on) return;
+				// One view on the upright phone: right-handed, player's view.
+				if (this.$store.state.fretboard.isFlippedHor)  this.$store.commit('fretboard/isFlippedHor', false);
+				if (this.$store.state.fretboard.isFlippedVert) this.$store.commit('fretboard/isFlippedVert', false);
+				this.$nextTick(this.fitPhoneNeck);
+			},
+		},
+		backgroundSize()  { this.$nextTick(this.fitPhoneNeck); },
 	},
 
 	created() {
@@ -515,6 +575,7 @@ export default {
 
 		if (this.audioPreviewActive) preloadInstrumentFor(this.instrument, this.resolvedVoice);
 		setDriveAmount(this.midiDrive);
+		if (this.phoneOn) this.$store.commit('isLayoutLandscape', true);
 	},
 
 	mounted() {
@@ -542,6 +603,10 @@ export default {
 			store.commit('backgroundSize', {width:ref.width, height:ref.height});
 		});
 		observer.observe(ref);
+
+		this._onPhoneResize = () => this.fitPhoneNeck();
+		window.addEventListener('resize', this._onPhoneResize);
+		this.$nextTick(this.fitPhoneNeck);
 
 		// After a Ctrl-V brand switch, say which brand this is now.
 		if (brandJustSwitched()) this.flashSound(brand.name);
@@ -824,6 +889,7 @@ export default {
 		Object.keys(mediaQueries).forEach(mq => mediaQueries[mq].removeListener(this[`update.${mq}`]));
 		window.removeEventListener('keydown', this._onKeyDown);
 		window.removeEventListener('resize', this._onSplitResize);
+		window.removeEventListener('resize', this._onPhoneResize);
 		clearTimeout(this._ovalWidthFlashTimer);
 		clearTimeout(this._undoFlashTimer);
 		clearTimeout(this._soundFlashTimer);
@@ -845,7 +911,15 @@ export default {
 			this.bugTrackerActive  = true;
 		},
 		// Add all kinds of media queries as methods.
-		...Object.fromEntries(Object.keys(mediaQueries).map(mq => [`update.${mq}`, function(event) { return this.$store.commit(mq, event.matches); }])),
+		...Object.fromEntries(Object.keys(mediaQueries).map(mq => [`update.${mq}`, function(event) {
+			// Phone layout: an upright phone lays the neck out as if sideways,
+			// then turns it (see isPhone).
+			if (mq === 'isLayoutLandscape') {
+				this.isPortraitRaw = !event.matches;
+				if (this.phoneOn) return this.$store.commit(mq, true);
+			}
+			return this.$store.commit(mq, event.matches);
+		}])),
 		flashOvalWidth(n) {
 			clearTimeout(this._ovalWidthFlashTimer);
 			this.ovalWidthFlash = n;
@@ -883,6 +957,34 @@ export default {
 			} catch (e) {
 				window.prompt('Copy this link:', url);
 			}
+		},
+		/** Phone layout: turn and scale the neck to run down the screen. The
+		 *  board's place in the photo is read from the laid-out (unturned)
+		 *  page, so every instrument fits without new measurements. */
+		fitPhoneNeck() {
+			if (!this.isPhone) return;
+			const root = this.$refs.bgAndFrets;
+			if (!root) return;
+			// The notes sit on the photo by its measured coordinates, so the
+			// board is where the notes are. Measure with the turn undone.
+			const saved = root.style.transform;
+			root.style.transform = 'none';
+			const origin = root.getBoundingClientRect().top;
+			const boxes  = [...root.querySelectorAll('.FretboardViewerFret .fret__note')]
+				.map(el => el.getBoundingClientRect())
+				.filter(r => r.height > 0);
+			root.style.transform = saved;
+			// Note centers, not edges: note size follows the fit, and edges
+			// would feed back into it. Half a string's spacing either side.
+			// Notes for frets an instrument doesn't have sit off the photo.
+			const height  = root.offsetHeight;
+			const centers = boxes.map(r => r.top + r.height / 2 - origin).filter(y => y >= 0 && y <= height);
+			if (!centers.length) return;
+			const first   = Math.min(...centers);
+			const last    = Math.max(...centers);
+			const strings = instruments[this.instrument].nbStrings;
+			const spacing = (last - first) / Math.max(1, strings - 1);
+			this.phoneFit = phoneNeckFit(window.innerWidth, first - spacing / 2, last - first + spacing);
 		},
 		scrollToSequences() {
 			document.querySelector('.FretboardSequences')?.scrollIntoView({ behavior: 'smooth' });
@@ -1296,6 +1398,44 @@ export default {
 	width: 100%;
 	overflow: hidden;
 }
+
+// Phone layout (?phone=1): the whole neck is turned 90° to run down the
+// screen (transform set in bgAndFretsStyle); letters and numbers are turned
+// back upright.
+.tool-panels.is-phone {
+	position: fixed;
+	z-index: 40;
+	left: 0;
+	right: 0;
+	bottom: calc(60px + env(safe-area-inset-bottom));
+	max-height: 45vh;
+	overflow-y: auto;
+	box-shadow: 0 -6px 24px rgba(0, 0, 0, .4);
+
+	&:empty { display: none; }
+}
+
+// Room for the phone layout's fixed top and bottom bars (PhoneChrome).
+.root.is-phone .App {
+	padding-top: 52px;
+	padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+.instrument-background-scroll.is-phone {
+	position: relative;
+	overflow: hidden;
+}
+.bg-and-frets.is-phone {
+	position: absolute;
+	top: 0;
+	left: 0;
+	will-change: transform;
+
+	.scale-titles,
+	.version-stamp,
+	.text-overlay {
+		display: none;
+	}
+}
 .bg-and-frets > div {
 	position: absolute;
 	top: 0;
@@ -1509,6 +1649,16 @@ export default {
 <style lang="scss">
 
 @use "@/styles/global";
+
+// Phone layout (?phone=1): the neck is turned 90°, so its letters and
+// numbers are turned back upright. Global: they live in child components.
+.bg-and-frets.is-phone {
+	.in_fret_note p,
+	.fret-number__text,
+	.PositionNudgers button {
+		transform: rotate(-90deg);
+	}
+}
 
 </style>
 <!--}}}-->

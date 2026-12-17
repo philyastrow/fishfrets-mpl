@@ -17,7 +17,7 @@ div.FretboardSettings
 	//----------------------------------------------------------------------
 	//- Instrument settings
 	//----------------------------------------------------------------------
-	div.instrument-slot
+	div.instrument-slot(v-if="shows('instrument')")
 		component(
 			:is="isMobileDevice ? 'div' : 'VPopupMenu'"
 
@@ -92,6 +92,7 @@ div.FretboardSettings
 	//- Display settings
 	//----------------------------------------------------------------------
 	component(
+		v-if="shows('display')"
 		:is="isMobileDevice ? 'div' : 'VPopupMenu'"
 
 		icon="eye"
@@ -110,8 +111,10 @@ div.FretboardSettings
 
 			div.settings-menu__separator
 
-			//- Player Handedness: RH or LH
+			//- Player Handedness: RH or LH. Not in the phone layout: its
+			//- upright neck has one view (Phil, 2026-12-17).
 			VToggleButton(
+				v-if="!only"
 				:text="isFlippedHor ? 'Left-handed' : 'Right-handed'"
 				icon="hand"
 				label-prefix="Player:"
@@ -122,6 +125,7 @@ div.FretboardSettings
 
 			//- View perspective: Player or Audience
 			VToggleButton(
+				v-if="!only"
 				:text="isFlippedVert ? 'Audience view' : 'Player view'"
 				icon="eye"
 				label-prefix="Perspective:"
@@ -167,7 +171,7 @@ div.FretboardSettings
 			//- 	)
 
 			VToggleButton(
-				text="🎵 Tuner (Ctrl-T)"
+				:text="only ? '🎵 Tuner' : '🎵 Tuner (Ctrl-T)'"
 				icon="music"
 				:is-active="tunerActive"
 				@click.native="$store.commit('fretboard/tunerActive', !tunerActive)"
@@ -176,7 +180,7 @@ div.FretboardSettings
 			//- Listen mode (Phil, 2026-12-05): an empty board that lights every
 			//- fret sounding the pitch heard from the mic or an audio file.
 			VToggleButton(
-				text="👂 Listen (Ctrl-L)"
+				:text="only ? '👂 Listen' : '👂 Listen (Ctrl-L)'"
 				icon="music"
 				:is-active="listenActive"
 				@click.native="toggleListen"
@@ -194,7 +198,7 @@ div.FretboardSettings
 			//- Jam mode in the menu too (Phil + Bradley, 2026-11-19), not only
 			//- the secret Ctrl-J; under Tuner (Phil, 2026-11-21).
 			VToggleButton(
-				text="🎸 Jam mode (Ctrl-J)"
+				:text="only ? '🎸 Jam mode' : '🎸 Jam mode (Ctrl-J)'"
 				icon="guitar"
 				:is-active="jamModeActive"
 				@click.native="$store.commit('fretboard/jamModeActive', !jamModeActive)"
@@ -352,6 +356,7 @@ div.FretboardSettings
 	//- (Phil, 2026-11-22).
 	//----------------------------------------------------------------------
 	component(
+		v-if="shows('help')"
 		:is="isMobileDevice ? 'div' : 'VPopupMenu'"
 
 		icon="circle-question"
@@ -389,6 +394,7 @@ div.FretboardSettings
 	//- About menu
 	//----------------------------------------------------------------------
 	component(
+		v-if="shows('about')"
 		:is="isMobileDevice ? 'div' : 'VPopupMenu'"
 
 		icon="circle-info"
@@ -424,6 +430,15 @@ import { brand }                              from '@/brands'
 
 export default {
 	name: 'FretboardSettings',
+
+	props: {
+		/** Show one section only ('instrument', 'display', 'help', 'about'):
+		 *  the phone layout's bottom bar opens each in its own sheet. */
+		only: {
+			type: String,
+			default: '',
+		},
+	},
 
 	data() {
 		const saved = JSON.parse(localStorage.getItem('fishfrets@calibration') || 'null');
@@ -516,6 +531,9 @@ export default {
 
 
 	methods: {
+		shows(section) {
+			return !this.only || this.only === section;
+		},
 		/** Listen shares the mic with the tuner, so opening it closes the tuner. */
 		toggleListen() {
 			if (!this.listenActive) this.$store.commit('fretboard/tunerActive', false);
