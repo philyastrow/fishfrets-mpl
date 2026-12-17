@@ -61,6 +61,11 @@ div.FretboardViewerFret
 			:style="position"
 
 			@click="onNoteClick"
+			@pointerdown="onNotePointerDown"
+			@pointermove="onNotePointerMove"
+			@pointerup="cancelLongPress"
+			@pointercancel="cancelLongPress"
+			@contextmenu="onNoteContextMenu"
 			@mouseenter="showTooltip = isActive && canHover"
 			@mouseleave="showTooltip = false"
 		)
@@ -134,6 +139,9 @@ const LISTEN_COLOR = '#22b573';
 // import { CHROMATIC_COLOR }                     from '@/modules/roygbiv'
 
 
+/** How long a finger holds a note to hide it (Audio off). */
+const LONG_PRESS_MS = 500;
+
 export default {
 	name: 'FretboardViewerFret',
 
@@ -204,6 +212,7 @@ export default {
 	data() {
 		return {
 			showTooltip: false,
+			lastPointerType: null,
 			// A mouse, not a finger: the hover tooltip only for those (see
 			// the note styles' @media (hover: hover)).
 			canHover: typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches,
@@ -590,6 +599,10 @@ export default {
 		]),
 	},
 
+	beforeDestroy() {
+		this.cancelLongPress();
+	},
+
 	methods: {
 
 		onNoteClick(e) {
@@ -605,18 +618,21 @@ export default {
 				return;
 			}
 
+			// Audio off, by finger: a tap changes nothing, so touching and
+			// scrolling the neck can't hide notes or mute strings by accident
+			// (Bradley + Phil, 2026-12-17). A long press does it instead (see
+			// onNotePointerDown).
+			if (!this.audioPreviewActive && this.lastPointerType === 'touch') {
+				e.stopPropagation();
+				return;
+			}
+
 			// Audio off: clicking a fretted note hides it, and clicking a hidden
 			// one brings it back (bug 20261012-2, Phil: "clicking a note when
 			// audio is off should be ok"). Open strings, nuts and everything else
 			// still bubble up to the mute/unmute handler on the parent .fret.
 			if (!this.audioPreviewActive) {
-				const isAtNut = this.isOpenString || this.isCapoString || this.isNutString || this.isShortStringNut;
-				if (isAtNut || !(this.isActive || this.isHiddenByHand)) return;
-				e.stopPropagation();
-				const hide = this.isActive;
-				const key  = hiddenFretKey(this.physicalString, this.number);
-				(hide ? this.sequences : this.hiddenSequences).forEach(s =>
-					this.$store.commit('sequences/setFretHidden', { id: s.sequence.id, key, hidden: hide }));
+				if (this.toggleHiddenByHand()) e.stopPropagation();
 				return;
 			}
 
@@ -667,6 +683,46 @@ export default {
 			};
 			if (midiNotes.length > 1) playChord(midiNotes, { instrument: this.instrument, voice, ...envelope });
 			else playTone(midiNotes[0], { instrument: this.instrument, voice, ...envelope });
+		},
+
+		/** Hide a fretted scale note, or bring a hidden one back. Returns
+		 *  false for notes this doesn't apply to (nut, capo, off-scale). */
+		toggleHiddenByHand() {
+			const isAtNut = this.isOpenString || this.isCapoString || this.isNutString || this.isShortStringNut;
+			if (isAtNut || !(this.isActive || this.isHiddenByHand)) return false;
+			const hide = this.isActive;
+			const key  = hiddenFretKey(this.physicalString, this.number);
+			(hide ? this.sequences : this.hiddenSequences).forEach(s =>
+				this.$store.commit('sequences/setFretHidden', { id: s.sequence.id, key, hidden: hide }));
+			return true;
+		},
+
+		/** Long press by finger with Audio off: what a mouse click does --
+		 *  hide/show the note, or mute/unmute the string at the nut. */
+		onNotePointerDown(e) {
+			this.lastPointerType = e.pointerType;
+			this.cancelLongPress();
+			if (e.pointerType !== 'touch' || this.audioPreviewActive) return;
+			if (this.expandedCapoIndexesAtThisFret.length) return;
+			this.pressStart = { x: e.clientX, y: e.clientY };
+			this.pressTimer = setTimeout(() => {
+				this.pressTimer = null;
+				if (!this.toggleHiddenByHand()) this.toggleStringVisibleIfOpen();
+				navigator.vibrate?.(15);
+			}, LONG_PRESS_MS);
+		},
+		onNotePointerMove(e) {
+			// A finger that moves is scrolling or pinching, not pressing.
+			if (!this.pressTimer || !this.pressStart) return;
+			if (Math.hypot(e.clientX - this.pressStart.x, e.clientY - this.pressStart.y) > 10) this.cancelLongPress();
+		},
+		cancelLongPress() {
+			clearTimeout(this.pressTimer);
+			this.pressTimer = null;
+		},
+		onNoteContextMenu(e) {
+			// No Android long-press menu over a note.
+			if (this.lastPointerType === 'touch') e.preventDefault();
 		},
 
 		toggleStringVisibleIfOpen() {
@@ -725,6 +781,14 @@ function modeForSequence(sequence) {
 
 .fret.is-open-string .fret__note {
 	cursor: pointer;
+}
+
+// A long press on a note is ours (hide/mute), not iOS's text-selection
+// loupe or callout.
+.fret__note {
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
 }
 
 .fret {

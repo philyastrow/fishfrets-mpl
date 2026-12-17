@@ -1851,8 +1851,16 @@ export default {
 		// (Phil, 2026-12-17: "smaller", "same font color as the scale").
 		font-size: calc(min(18px, 32px * var(--phone-scale, 1)) / var(--phone-scale, 1));
 		font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-		font-weight: 800;
+		// Thinner, and outside the brace (Bradley, 2026-12-17: "position
+		// names would be above the bracket", "thinner font").
+		font-weight: 600;
 		letter-spacing: .02em;
+		order: -1;
+		margin: 0 0 .25em;
+	}
+	.PositionBracket {
+		display: flex;
+		flex-direction: column;
 	}
 }
 
