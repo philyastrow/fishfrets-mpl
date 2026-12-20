@@ -54,7 +54,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 		//- Header
 		//----------------------------------------------------------------------
 		//- Phone layout (?phone=1): its own top and bottom bars instead.
-		PhoneChrome(v-if="isPhone" :chips="phoneChips" @share="shareLink" @sheet="onPhoneSheet")
+		PhoneChrome(v-if="isPhone" @share="shareLink" @sheet="onPhoneSheet")
 		header.header(v-if="!isPhone" v-mods="{isMobileDevice}")
 			//- Logo
 			div.header__logo(v-show="!isMobileDevice || subpage == 'fretboard'")
@@ -374,15 +374,6 @@ export default {
 		phoneNoteSize() {
 			const onScreen = Math.min(44, 0.92 * (this.phoneFit.stringGap || 44));
 			return onScreen / (40 * (this.phoneFit.scale || 1));
-		},
-		/** The phone top bar's scale chips. */
-		phoneChips() {
-			return this.$store.state.sequences.sequences.map(seq => ({
-				id:        seq.id,
-				text:      this.scaleText(seq),
-				color:     seq.color,
-				isVisible: seq.isVisible,
-			}));
 		},
 		isSubpageSettings() {
 			return this.isMobileDevice && this.subpage == 'settings'
