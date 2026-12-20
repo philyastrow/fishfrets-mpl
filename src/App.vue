@@ -1019,6 +1019,11 @@ export default {
 				.map(r => ({ x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }))
 				// Notes for frets an instrument doesn't have sit off the photo.
 				.filter(p => p.y >= 0 && p.y <= root.offsetHeight);
+			// The headstock logo, so the view can start above it (Phil,
+			// 2026-12-20: "I would like to see the Bradley Fish headstock logo").
+			const logoEl = root.querySelector('.logo-overlay');
+			const logoBox = logoEl && logoEl.offsetParent ? logoEl.getBoundingClientRect() : null;
+			const logoLeft = logoBox && logoBox.width > 0 ? logoBox.left - box.left : null;
 			root.style.transform = saved;
 			if (!notes.length) return;
 
@@ -1033,7 +1038,7 @@ export default {
 			// Along the neck: one column of notes per fret, nut first.
 			const cols = [...new Set(notes.map(p => Math.round(p.x)))].sort((a, b) => a - b);
 			// Kept so a pinch can rescale every frame without measuring.
-			this._phoneBoard = { first, last, gap, cols };
+			this._phoneBoard = { first, last, gap, cols, logoLeft };
 			this.applyPhoneZoom(anchor);
 		},
 		/** Scale the measured neck to the zoom (frets in view from the nut,
@@ -1041,7 +1046,7 @@ export default {
 		applyPhoneZoom(anchor) {
 			const board = this._phoneBoard;
 			if (!board) return;
-			const { first, last, gap, cols } = board;
+			const { first, last, gap, cols, logoLeft } = board;
 			const lastFret = cols.length - 1;
 			// Where fret position f falls along the neck, f fractional.
 			const at = f => {
@@ -1049,7 +1054,9 @@ export default {
 				const i = Math.min(Math.floor(c), lastFret - 1);
 				return cols[i] + (cols[i + 1] - cols[i]) * (c - i);
 			};
-			const start = Math.max(0, cols[0] - gap * 1.2);
+			// Just above the nut, or above the headstock logo when there is one.
+			const nutStart = cols[0] - gap * 1.2;
+			const start = Math.max(0, logoLeft == null ? nutStart : Math.min(nutStart, logoLeft - gap * 0.4));
 			const n     = this.phoneSheet ? PHONE_ZOOMS.out : Math.min(this.phoneZoom, lastFret - 0.6);
 			const end   = at(n + 0.6);
 
@@ -1058,6 +1065,9 @@ export default {
 				viewH:    this.phoneViewH(),
 				boardTop: first - gap / 2,
 				boardH:   last - first + gap,
+				// The headstock counts in the zoom, so the view opens with the
+				// logo and the frets below it; going down the neck scrolls the
+				// headstock off (Phil, 2026-12-20).
 				start,
 				end,
 			});
