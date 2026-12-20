@@ -54,7 +54,7 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 		//- Header
 		//----------------------------------------------------------------------
 		//- Phone layout (?phone=1): its own top and bottom bars instead.
-		PhoneChrome(v-if="isPhone" @share="shareLink" @sheet="onPhoneSheet")
+		PhoneChrome(v-if="isPhone" @share="shareLink" @sheet="onPhoneSheet" @panel="onPhonePanel")
 		header.header(v-if="!isPhone" v-mods="{isMobileDevice}")
 			//- Logo
 			div.header__logo(v-show="!isMobileDevice || subpage == 'fretboard'")
@@ -338,6 +338,9 @@ export default {
 			phoneFit:         { scale: 1, start: 0, stringGap: 0, length: 0, transform: '' },
 			phoneZoom:        readPhoneZoom(),
 			phoneSheet:       null,
+			// px the neck slides right while the entry panel is open.
+			phoneSlide:       0,
+			phoneSliding:     false,
 			isPortraitRaw:    !mediaQueries.isLayoutLandscape.matches,
 		}
 	},
@@ -445,7 +448,9 @@ export default {
 				Object.assign(style, {
 					width:             `${PHONE_BASE_WIDTH}px`,
 					transformOrigin:   '0 0',
-					transform:         this.phoneFit.transform,
+					// Slid right while the entry panel is open (Phil, 2026-12-20).
+					transform:         this.phoneSlide ? `translateX(${this.phoneSlide}px) ${this.phoneFit.transform}` : this.phoneFit.transform,
+					transition:        this.phoneSliding ? 'transform .2s ease' : 'none',
 					'--font-size-scale': 0.62,
 					'--phone-scale':     this.phoneFit.scale,
 				});
@@ -538,6 +543,11 @@ export default {
 	// it. preloadInstrumentFor() is cheap to call repeatedly: it's a no-op
 	// once that instrument's samples are cached.
 	watch: {
+		// The neck was refitted (first fit, zoom, turn) with the entry panel
+		// open: slide it again from the new fit.
+		phoneFit() {
+			if (this._phonePanelW) this.$nextTick(() => this.onPhonePanel(this._phonePanelW));
+		},
 		splitMode(on) {
 			if (on) this.$nextTick(() => requestAnimationFrame(this.splitFitNow));
 		},
@@ -1071,6 +1081,34 @@ export default {
 			const h      = this._phoneH || window.innerHeight;
 			const bottom = this.phoneSheet ? h * PHONE_SHEET_SHARE : 64;
 			return h - 52 - bottom;
+		},
+		/** The entry panel opened (its width in px) or closed (0): slide the
+		 *  neck right just far enough that its low string clears the panel. */
+		onPhonePanel(width) {
+			// Kept so a refit while the panel is open slides it again (see
+			// the phoneFit watcher).
+			this._phonePanelW = width;
+			let slide = 0;
+			const root = this.$refs.bgAndFrets;
+			if (width && root && Number.isFinite(this.phoneFit.scale)) {
+				// Measure where the neck sits unslid, even mid-slide.
+				const saved = root.style.transform;
+				const savedTransition = root.style.transition;
+				root.style.transition = 'none';
+				root.style.transform  = this.phoneFit.transform;
+				const lefts = [...root.querySelectorAll('.FretboardViewerFret .fret__note')]
+					.map(el => el.getBoundingClientRect())
+					.filter(r => r.height > 0 && r.bottom > 0 && r.top < window.innerHeight)
+					.map(r => r.left);
+				root.style.transform  = saved;
+				root.style.transition = savedTransition;
+				// Never more than the panel is wide.
+				if (lefts.length) slide = Math.min(width, Math.max(0, Math.ceil(width + 4 - Math.min(...lefts))));
+			}
+			this.phoneSliding = true;
+			this.phoneSlide   = slide;
+			clearTimeout(this._phoneSlideTimer);
+			this._phoneSlideTimer = setTimeout(() => { this.phoneSliding = false; }, 250);
 		},
 		/** A sheet opened or closed: refit the neck to the room left. */
 		onPhoneSheet(id) {
