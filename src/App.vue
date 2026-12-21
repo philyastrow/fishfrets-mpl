@@ -196,6 +196,10 @@ div.root(v-mods="{isLayoutLandscape,isMobileDevice,isSubpageSettings,isPhone}")
 		//- Bug Tracker
 		BugTracker(v-if="bugTrackerActive" :initialTab="bugTrackerTab" :initialBugId="bugTrackerFocusId" @close="bugTrackerActive = false")
 
+		//- Version catalog test mode (?qa=<id>, Phil 2026-12-21): what you
+		//- should see, with Pass / Fail. src/qa/.
+		QaBanner(v-if="qaId" :qa-id="qaId" :is-phone="isPhone")
+
 		//- ROYGBIV Panel — normal document flow, below header-spacer
 		//- RoygbivPanel(v-if="roygbivActive")
 
@@ -317,6 +321,8 @@ export default {
 		PhoneChrome,
 		StackedNeck,
 		BugTracker,
+		// Loaded only for ?qa= links.
+		QaBanner: () => import(/* webpackChunkName: "qa" */ '@/qa/QaBanner'),
 	},
 
 	data() {
@@ -327,6 +333,7 @@ export default {
 			bugTrackerTab:    'report',
 			bugTrackerFocusId: null,
 			bugButtonOn:      readBugButtonSetting(),
+			qaId:             new URLSearchParams(window.location.search).get('qa'),
 			ovalWidthFlash:   null,
 			undoFlash:        null,
 			soundFlash:       null,

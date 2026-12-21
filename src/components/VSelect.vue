@@ -172,6 +172,9 @@ export default {
 	methods: {
 		async updateSelectedOptionLabel() {
 			await this.$nextTick();
+			// Gone already when the phone layout replaces the desktop panel
+			// right after it mounts (Phil, 2026-12-21).
+			if (!this.$refs.select) return;
 			if (this.$refs.select.selectedOptions.length===0) return;
 			const suffix = formatOrdinalSuffix(this.$refs.select.selectedOptions[0].label);
 			const label = this.labelFormatter(this.value, suffix);
