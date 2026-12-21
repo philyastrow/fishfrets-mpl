@@ -267,6 +267,8 @@ export const modelOptions = [
 			'raag-todi',
 			'raag-poorya-kalyan-ascending',
 			'raag-poorya-kalyan-descending',
+			'raag-bhairav',
+			'raag-bhairavi',
 		])
 	}
 ];

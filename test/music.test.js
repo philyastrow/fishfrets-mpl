@@ -15,7 +15,7 @@ const { models, notes } = require('../src/modules/music.js');
 
 describe("models", () => {
 	it("should test all models", () => {
-		Object.keys(models).length.should.equal(142);
+		Object.keys(models).length.should.equal(144);
 	});
 });
 
@@ -26,10 +26,10 @@ describe("models", () => {
  * mostly C, a handful spot-checked elsewhere. A scale/arpeggio's notes are
  * pure root + interval arithmetic, independent of which root is chosen, so
  * this checks that same already-verified interval pattern transposes
- * correctly to all 12 roots, for all 142 models -- 1,704 checks that would
+ * correctly to all 12 roots, for all 144 models -- 1,728 checks that would
  * catch any root-dependent special-casing bug (the same class of bug as
  * 20260804-2, just in the scale-membership layer instead of the tuning
- * layer) without needing 142 x 12 hand-written citations.
+ * layer) without needing 144 x 12 hand-written citations.
  */
 describe("transposition — every model at every root", () => {
 	Object.keys(models).forEach(modelName => {
@@ -101,6 +101,10 @@ describe("scales", () => {
 		testModel('harmaj',   'C D E F G Ab B C');
 		// https://en.wikipedia.org/wiki/Double_harmonic_scale
 		testModel('dharmaj',  'C Db E F G Ab B C');
+		// Bradley Fish, 2026-12-20 ("2 ragas"): Bhairav = C Db E F G Ab B;
+		// Bhairavi = phrygian.
+		testModel('raag-bhairav',  'C Db E F G Ab B C');
+		testModel('raag-bhairavi', 'C D♭ E♭ F G A♭ B♭ C');
 		// https://en.wikipedia.org/wiki/C_(musical_note)
 		testModel('harmmin',  'C D E♭ F G A♭ B C');
 		// https://en.wikipedia.org/wiki/Hungarian_minor_scale

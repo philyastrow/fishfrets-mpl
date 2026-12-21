@@ -257,13 +257,13 @@ export const models = {
 
 	// Ragas -- Pentatonic
 	'raag-bairagi': { intervals: [ 1, 5, 7, 10], name: 'raag bairagi'},
-	'raag-malkauna': { intervals: [ 3, 5, 8, 10], name: 'raag malkauna'},
+	'raag-malkauna': { intervals: [ 3, 5, 8, 10], name: 'raag malkauns'},
 	'raag-chandrakauna': { intervals: [ 3, 5, 8, 11], name: 'raag chandrakauns'},
 	'raag-gunkali':  { intervals: [ 1, 5, 7, 8 ], name: 'raag gunkali'},
 	'raag-durga': { intervals: [ 2, 5, 7, 9 ], name: 'raag durga'},
 	'raag-kalawati': { intervals: [4, 7, 9, 10], name: 'raag kalawati'},
 	'raag-madhukauns': { intervals: [3, 6, 7, 10], name: 'raag madhukauns'},
-	'raag-madhymadi-sarang': { intervals: [2, 5, 7, 10], name: 'raag madhhymadi sarang'},
+	'raag-madhymadi-sarang': { intervals: [2, 5, 7, 10], name: 'raag madhmad sarang'},
 	'raag-hansdhwni': { intervals: [2,4,7,11], name: 'raag hansdhwni'},
 
 	// Ragas -- Hexatonic
@@ -285,6 +285,10 @@ export const models = {
 // Aliases. Use for consistency in <select>.
 models['natmaj'] = {...models['ion'], name: 'major'};
 models['natmin'] = {...models['aeo'], name: 'natural minor'};
+// Bradley (2026-12-20, "2 ragas"): Bhairav has the notes of double harmonic
+// major, Bhairavi those of phrygian; listed under their raga names too.
+models['raag-bhairav']  = {...models['dharmaj'], name: 'raag bhairav'};
+models['raag-bhairavi'] = {...models['phry'],    name: 'raag bhairavi'};
 
 /** Map of mode name to mode interval from major scale in semi-tones. */
 const MODE_LOOKUP = {
