@@ -376,10 +376,8 @@ export default {
 
 	methods: {
 		update(prop, value) {
+			// (Picking a non-arpeggio scale turns Oval off: stores/sequences.js.)
 			this.$store.commit('sequences/update', { index: this.index, prop, value });
-			if (prop === 'model' && !value.startsWith('arp-') && this.showOval) {
-				this.$store.commit('sequences/update', { index: this.index, prop: 'showOval', value: false });
-			}
 		},
 		isArpeggio(model) {
 			return model.startsWith('arp-');

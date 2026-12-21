@@ -64,7 +64,15 @@ const mutations = {
 		// choosing a new scale or key brings every note back.
 		if (['model', 'tonality'].includes(params.prop) && seq[params.prop] !== params.value)
 			Vue.set(seq, 'hiddenFrets', []);
+		// Ovals are for arpeggios only (Bradley). Here, not in each panel, so
+		// every input (desktop, phone, links, Roman restore...) follows it
+		// (Phil, 2026-12-21): Oval can't be turned on for a scale, and
+		// choosing a scale turns it off.
+		const isArp = model => String(model).startsWith('arp-');
+		if (params.prop === 'showOval' && params.value && !isArp(seq.model)) return;
 		Vue.set(seq, params.prop, params.value);
+		if (params.prop === 'model' && !isArp(params.value) && seq.showOval)
+			Vue.set(seq, 'showOval', false);
 	},
 	/** Hide or un-hide one note ("physicalString:fret" key) in the sequence
 	 *  with this id (bug 20261012-2). */
