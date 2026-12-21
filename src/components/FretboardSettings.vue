@@ -1041,8 +1041,11 @@ export default {
 }
 
 .about-version {
-	font-size: 0.8em;
-	color: #888;
+	// Easy to read off when reporting a bug (Phil, 2026-12-20).
+	margin-top: 10px !important;
+	font-size: 1.2em;
+	font-weight: 600;
+	color: #bbb;
 }
 
 </style>
