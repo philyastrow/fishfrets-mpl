@@ -400,11 +400,12 @@ div.FretboardSettings
 		icon="circle-info"
 		text="About"
 		)
-		h2.mobile-section-title(v-if="isMobileDevice") About
+		//- Its own sheet on phones already says "About".
+		h2.mobile-section-title(v-if="isMobileDevice && only !== 'about'") About
 		div.about-menu
 			p.about-title {{ brand.about.title }}
 			p.about-subtitle(v-if="brand.about.subtitle") {{ brand.about.subtitle }}
-			p.about-copy {{ brand.about.copy }}
+			p.about-copy(v-if="brand.about.copy") {{ brand.about.copy }}
 			p.about-version Version {{ version }}
 
 
@@ -432,10 +433,11 @@ export default {
 	name: 'FretboardSettings',
 
 	props: {
-		/** Show one section only ('instrument', 'display', 'help', 'about'):
-		 *  the phone layout's bottom bar opens each in its own sheet. */
+		/** Show only these sections ('instrument', 'display', 'help',
+		 *  'about'; one, or a list): the phone layout opens each in its own
+		 *  sheet (its Help sheet has About at the bottom). */
 		only: {
-			type: String,
+			type: [String, Array],
 			default: '',
 		},
 	},
@@ -532,7 +534,7 @@ export default {
 
 	methods: {
 		shows(section) {
-			return !this.only || this.only === section;
+			return !this.only || [].concat(this.only).includes(section);
 		},
 		/** Listen shares the mic with the tuner, so opening it closes the tuner. */
 		toggleListen() {
