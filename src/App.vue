@@ -1093,7 +1093,10 @@ export default {
 			return h - 52 - bottom;
 		},
 		/** The entry panel opened (its width in px) or closed (0): slide the
-		 *  neck right just far enough that its low string clears the panel. */
+		 *  neck right so the strings and the fret numbers clear the panel,
+		 *  and the position brackets and labels on the left too when that
+		 *  doesn't push the ones on the right off the screen (Phil,
+		 *  2026-12-20: fret numbers first, then brackets and text). */
 		onPhonePanel(width) {
 			// Kept so a refit while the panel is open slides it again (see
 			// the phoneFit watcher).
@@ -1101,19 +1104,33 @@ export default {
 			let slide = 0;
 			const root = this.$refs.bgAndFrets;
 			if (width && root && Number.isFinite(this.phoneFit.scale)) {
-				// Measure where the neck sits unslid, even mid-slide.
+				// Measure where the neck sits unslid, even mid-slide; only
+				// what is on screen between the bars.
 				const saved = root.style.transform;
 				const savedTransition = root.style.transition;
 				root.style.transition = 'none';
 				root.style.transform  = this.phoneFit.transform;
-				const lefts = [...root.querySelectorAll('.FretboardViewerFret .fret__note')]
+				const boxes = sel => [...root.querySelectorAll(sel)]
 					.map(el => el.getBoundingClientRect())
-					.filter(r => r.height > 0 && r.bottom > 0 && r.top < window.innerHeight)
-					.map(r => r.left);
+					.filter(r => r.height > 0 && r.width > 0 && r.bottom > 52 && r.top < window.innerHeight - 60);
+				const notes    = boxes('.FretboardViewerFret .fret__note');
+				const numbers  = boxes('.fret-number__text');
+				const brackets = boxes('.PositionBracket .label, .PositionBracket svg');
 				root.style.transform  = saved;
 				root.style.transition = savedTransition;
-				// Never more than the panel is wide.
-				if (lefts.length) slide = Math.min(width, Math.max(0, Math.ceil(width + 4 - Math.min(...lefts))));
+
+				const edge  = width + 4;
+				const left  = rs => rs.length ? Math.min(...rs.map(r => r.left)) : Infinity;
+				// Must clear: strings and fret numbers.
+				const need  = edge - Math.min(left(notes), left(numbers));
+				// Would like to clear: the brackets on the left...
+				const want  = edge - left(brackets);
+				// ...as long as nothing on the right goes off the screen.
+				const right = Math.max(0, ...[...notes, ...brackets].map(r => r.right));
+				const room  = window.innerWidth - 2 - right;
+				slide = Math.ceil(Math.max(0, need, Math.min(want, room)));
+				// Never slide the neck off the screen.
+				slide = Math.min(slide, window.innerWidth * 0.6);
 			}
 			this.phoneSliding = true;
 			this.phoneSlide   = slide;
