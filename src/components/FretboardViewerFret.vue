@@ -54,7 +54,7 @@ div.FretboardViewerFret
 				isActive, isHighlighted, isShowingNoteInfos,
 				isOpenString, isCapoString, isNutString, isShortStringNut,
 				isFretboardVertical, isFretboardFlippedHor, isFretboardFlippedVert,
-				useNoteImage, isOvalHidden, isHiddenByHand, isListenLit,
+				useNoteImage, isOvalHidden, isGhost, isListenLit,
 				//- isRoygbivLit,
 				//- isRoygbivChromatic
 			}`
@@ -279,14 +279,16 @@ export default {
 				}
 			}
 
-			if (!this.isActive) return { 'background-color': 'var(--color--bg)' };
+			// A ghost keeps its scale's color(s); the styles fade it.
+			const colored = this.isGhost ? this.hiddenSequences : this.sequences;
+			if (!this.isActive && !this.isGhost) return { 'background-color': 'var(--color--bg)' };
 			if (rootColor) return { 'background-color': rootColor };
 			
 			// ── ROYGBIV mode: gray until a note lights up (fill handled in noteStyle) ──
 			// if (this.roygbivActive) return { 'background-color': '#808080' };
 
-			const stripeWidth = Math.ceil(100 / this.sequences.length);
-			const gradient    = [...this.sequences].reverse().map(
+			const stripeWidth = Math.ceil(100 / colored.length);
+			const gradient    = [...colored].reverse().map(
 				(seq, index) => `${seq.sequence.color} ${index*stripeWidth}% ${(index + 1)*stripeWidth}%`
 			);
 			return { background: `linear-gradient(-45deg, ${gradient})` };
@@ -401,8 +403,9 @@ export default {
 			// always visible and double as the string's tuning label.
 			const isOffScale = !this.isActive && !((this.isOpenString || this.isCapoString || this.isShortStringNut) && this.isNoteInScale);
 			const isAtNut    = this.isOpenString || this.isCapoString || this.isNutString || this.isShortStringNut;
-			// A note hidden by hand (bug 20261012-2) is still a scale note, so on
-			// hover it's spelled like its visible neighbors (F♯, not G♭).
+			// A note hidden by hand (bug 20261012-2) is still a scale note, so its
+			// ghost is spelled like its visible neighbors (F♯, not G♭).
+			if (this.isGhost && this.displayedInfos === 'none') return '';
 			const spellLikeScale = this.isHiddenByHand && this.displayedInfos !== 'none';
 			if (isOffScale && !spellLikeScale && (isAtNut || !(['degree', 'interval'].includes(this.displayedInfos) && this.displayedSequences.length))) return notesNames[this.note];
 
@@ -492,6 +495,15 @@ export default {
 		/** Every sequence's note here was hidden by hand (bug 20261012-2). */
 		isHiddenByHand() {
 			return !this.isActive && this.hiddenSequences.length > 0;
+		},
+		/** A hidden note shows as a faint bubble, so it can't be mistaken for
+		 *  one missing from the scale (bug 20261221-2, Bradley's A blues D).
+		 *  Not on muted strings (they show no notes), nor on the stacked
+		 *  necks (view only: no clicking it back). Exports leave ghosts out
+		 *  (export-img.js). */
+		isGhost() {
+			const isAtNut = this.isOpenString || this.isCapoString || this.isNutString || this.isShortStringNut;
+			return this.isHiddenByHand && !isAtNut && !this.fishStack && !!this.enabledStrings[this.physicalString];
 		},
 		isOvalHidden() {
 			// Nut/open-string labels are always shown and stay clickable for mute/unmute,
@@ -874,11 +886,15 @@ function modeForSequence(sequence) {
 	&:not(.is-active) {
 		border: 2px dashed var(--color--border);
 
-		// Hidden by hand (bug 20261012-2): faint on hover, so it can be found
-		// and clicked back on.
+		// Hidden by hand: a faint ghost, stronger under the mouse, so it can be
+		// found and clicked back on (bugs 20261012-2, 20261221-2).
+		&.is-ghost {
+			opacity: 0.4;
+			border-color: white;
+		}
 		@media (hover: hover) {
-			&.is-hidden-by-hand:hover {
-				opacity: 0.45;
+			&.is-ghost:hover {
+				opacity: 0.75;
 				cursor: pointer;
 			}
 			&:hover {
