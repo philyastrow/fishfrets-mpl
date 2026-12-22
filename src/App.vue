@@ -667,6 +667,13 @@ export default {
 				resetAllSettings();
 				return;
 			}
+			// Ctrl-Q opens the version checks list (Phil, 2026-12-21), always on
+			// iota: that's where the newest checks are. Cmd-Q still quits.
+			if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'q' || e.key === 'Q')) {
+				e.preventDefault();
+				window.location.href = 'https://fishfrets3-iota.vercel.app/?qa=list';
+				return;
+			}
 			const tag = e.target?.tagName;
 			if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 			// Ctrl-S: split mode, one neck per entry (Phil, 2026-12-13).
